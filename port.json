@@ -14,6 +14,12 @@
   "conformance/reference/Cargo.toml",
   "conformance/reference/Cargo.lock",
   "conformance/reference/src",
+  "compare.cinch",
+  "bench/compare.py",
+  "bench/record.py",
+  "competitors/Cargo.toml",
+  "competitors/src",
+  "routes",
   "cinch-semver.cinch",
   "conformance/routes",
   "package.toml",
@@ -63,6 +69,19 @@
      "from": "result.json",
      "to": "conformance/",
      "as": "file"
+    }
+   ]
+  },
+  "compare": {
+   "help": "this library, the Rust crate and python-semver timed in one Stage 3 process through the routes; the record into bench/results/. Arguments: --launches N, --rounds N",
+   "sandbox": "build",
+   "script": "steps/compare.sh",
+   "timing": true,
+   "bring_back": [
+    {
+     "from": "record.json",
+     "to": "bench/results/",
+     "as": "record"
     }
    ]
   },
@@ -317,6 +336,17 @@
    "memory-exhaustion": {
     "open": "the runtime stops the program",
     "not_shown": "how much memory a call needs"
+   }
+  }
+ },
+ "benches": {
+  "compare": {
+   "subject": "read, order and match semantic versions",
+   "cases": {
+    "parse": "read 16 versions, 400 times",
+    "compare": "order 16 versions already read, 400 times",
+    "match/text": "read 12 requirements such as >=1.2.3 and ask each of a version, 400 times",
+    "match/once": "ask one requirement, already read, of 16 versions, 400 times"
    }
   }
  }

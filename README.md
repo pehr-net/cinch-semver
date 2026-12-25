@@ -71,6 +71,24 @@ All four are fetched at upstream.json's pins and none is copied here.
 Run on 2026-12-25 with no differences (conformance/verdict.txt). 721 of the versions asked have a number past
 2^64 - 1, which the specification allows; this library refuses them, as the crate does.
 
+## Speed
+
+`run.py compare` times this library, the Rust crate and python-semver on the same versions and
+requirements, in one process and on one clock (compare.cinch). It has not run yet.
+
+<!-- portbench:begin -->
+<!-- portbench:end -->
+
+## Friction met
+
+What slowed the port, by number in the Cinch Patch Series' friction log
+([friction.md](https://github.com/pehr-net/cinch-patch-series/blob/main/friction.md)). Nothing here was new to it.
+
+- **13**: a parameter named by a reserved word is refused without the word being called reserved. It cost
+  a reading of the whole module before the first build.
+- **118 and 120**: a name used again inside a `let` or a pattern can silently mean the outer one. The
+  library uses no name again, which a text search checks.
+
 ## Working here
 
 Cinch, and anything third-party, runs only on a machine set aside for it, through cinch-ports'
@@ -90,6 +108,7 @@ call the library from Rust and Python as an installed crate and wheel would.
 | `semver/` | The library |
 | `main.cinch`, `tests/` | The crate's own tests, every case but one that pads through Rust's formatter and the hashing one |
 | `cinch-semver.cinch`, `conformance/routes/`, `package.toml`, `docs/package-readme.md` | The library as a Python wheel and a Rust crate, the calls that test both, and their page |
+| `compare.cinch`, `bench/`, `competitors/`, `routes/crates/` | The comparison with the crate and python-semver, its records, the crate's side of it, and what it links |
 | `testee.cinch`, `conformance/` | The questions, the crate's program that answers them, and the judge |
 | `proofs/` | The checks behind port.json's claims, and false versions of each, which must be refused |
 | `port.json`, `steps/`, `upstream.json`, `upstream-ledger.json` | What ships and runs, and what the port follows |

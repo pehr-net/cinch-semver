@@ -1,0 +1,253 @@
+-- | This library against the libraries it competes with, in one process: the Rust crate semver,
+-- which it is ported from, and python-semver, through cinch-bindings' `crates` and `pypi` routes.
+-- Built on Stage 3 with both routes and run by bench/compare.py (port.json, step "compare").
+-- cinch-protobuf's compare.cinch, its pattern copied.
+--
+-- Four cases, each a call per library per round, timed around that one call by portbench's
+-- clocks (competitors/src/clocks.rs), so no library pays process start-up:
+--
+--   parse           read each of 16 versions, four of them pre-releases.
+--   compare         ask of each of the 16, already read, whether it comes before the next.
+--   match/text      read 12 requirements of one comparator, and ask each of one release.
+--   match/once      read one requirement of two comparators, and ask it of each of the 16.
+--
+-- Each runs `passes` times over. The answer counts the versions read, in order, or matched, and
+-- every library must give the same.
+--
+-- The crate's loops are Rust (competitors/src/lib.rs), so it pays for one call through the route a
+-- case. python-semver is called through the route version by version, which costs little beside
+-- its own work. It reads the operator of a requirement of one comparator as Cargo does for a
+-- release, and has no requirement of two, so match/once is the crate's and ours.
+--
+-- Prints one line per case, library and round: case, library, wall ns, the calling thread's CPU
+-- ns, the process's CPU ns, the CPU the call started and ended on, and the answer. The rounds
+-- interleave the libraries. They are 21, or what PORTBENCH_ROUNDS says.
+--
+-- Exit status: 0 done; 1 a text of ours was not read.
+
+import data/bytes as bytes
+import data/core (Cons, Err, List, Nil, Ok)
+import data/list as list
+import data/nat as nat
+import data/string (String)
+import data/string as string
+import route/held (Held, release, with-text)
+import route/py (py-str)
+import semver/req as req
+import semver/version as version
+
+foreign import ccall "portbench_wall_ns" now-ns: [IO] I64
+foreign import ccall "portbench_thread_cpu_ns" thread-cpu-ns: [IO] I64
+foreign import ccall "portbench_process_cpu_ns" process-cpu-ns: [IO] I64
+foreign import ccall "portbench_cpu" cpu-now: [IO] I64
+foreign import ccall "semver_competitors::rounds" rounds-from: I64 -> [IO] I64
+foreign import ccall "semver_competitors::work" rs-work: Held -> Held -> [IO] Held
+foreign import ccall "semver_competitors::parse" rs-parse: Held -> I64 -> [IO] I64
+foreign import ccall "semver_competitors::compare" rs-compare: Held -> I64 -> [IO] I64
+foreign import ccall "semver_competitors::read_and_match" rs-match: Held -> I64 -> [IO] I64
+foreign import ccall "semver_competitors::select" rs-select: Held -> Held -> I64 -> [IO] I64
+foreign import ccall "py:semver.Version.parse" py-parse: Held -> [IO] Held
+foreign import ccall "py:operator.lt" py-lt: Held -> Held -> [IO] I64
+foreign import ccall "py:.match" py-match: Held -> Held -> [IO] I64
+
+-- | Versions as packages have them. The pre-releases come last, and no requirement is asked of
+-- them alone, since python-semver has no rule for that and Cargo's has one of its own.
+versions: List String
+versions = [
+  "1.0.0", "1.2.3", "0.4.21", "2.31.0", "1.0.197", "0.12.8", "4.5.4", "3.10.1",
+  "1.75.0", "0.0.7", "20.4.1", "6.0.100", "1.0.0-alpha.1", "1.0.0-rc.2", "3.0.0-beta.11", "2.0.0-dev" ]
+
+requirements: List String
+requirements = [
+  ">=1.0.0", ">1.2.3", "<0.5.0", ">=2.0.0", "<=1.0.197", ">0.13.0", "<5.0.0", ">=3.9.0",
+  "<1.75.0", ">=0.0.7", ">20.4.0", "<=6.0.99" ]
+
+-- | The requirement of match/once.
+between: String
+between = ">=1.0.0, <4.0.0"
+
+passes: I64
+passes = 400
+
+nat-of: I64 -> Nat
+nat-of x = if 0 <= x then nat/from-i64 x else 0
+
+say: String -> [IO] Unit
+say s = ioWrite (string/to-bytes (string/concat s "\n"))
+
+lines: List String -> String
+lines xs = string/concat-all (list/map (\x -> string/concat x "\n") xs)
+
+-- This library ---------------------------------------------------------------------
+
+read-all: List Bytes -> List version/Version
+read-all xs = case xs of
+  Nil -> []
+  Cons x rest -> case version/parse x of
+    Err _ -> read-all rest
+    Ok v -> v : read-all rest
+
+count-read: List Bytes -> I64 -> I64
+count-read xs n = case xs of
+  Nil -> n
+  Cons x rest -> case version/parse x of
+    Err _ -> count-read rest n
+    Ok _ -> count-read rest (wrapping-add-i64 n 1)
+
+count-before: List version/Version -> I64 -> I64
+count-before vs n = case vs of
+  Nil -> n
+  Cons v rest -> case rest of
+    Nil -> n
+    Cons w _ -> count-before rest (if version/compare v w < 0 then wrapping-add-i64 n 1 else n)
+
+count-matched: List Bytes -> List version/Version -> I64 -> I64
+count-matched rs vs n = case rs of
+  Nil -> n
+  Cons r more -> case vs of
+    Nil -> n
+    Cons v rest -> case req/parse r of
+      Err _ -> count-matched more rest n
+      Ok q -> count-matched more rest (if req/matches q v then wrapping-add-i64 n 1 else n)
+
+count-selected: req/Req -> List version/Version -> I64 -> I64
+count-selected q vs n = case vs of
+  Nil -> n
+  Cons v rest -> count-selected q rest (if req/matches q v then wrapping-add-i64 n 1 else n)
+
+#[decreases(k)]
+parse-times: List Bytes -> Nat -> I64 -> I64
+parse-times xs k n = if k == 0 then n else parse-times xs (k - 1) (count-read xs n)
+
+#[decreases(k)]
+compare-times: List version/Version -> Nat -> I64 -> I64
+compare-times vs k n = if k == 0 then n else compare-times vs (k - 1) (count-before vs n)
+
+#[decreases(k)]
+match-times: List Bytes -> List version/Version -> Nat -> I64 -> I64
+match-times rs vs k n = if k == 0 then n else match-times rs vs (k - 1) (count-matched rs vs n)
+
+#[decreases(k)]
+select-times: req/Req -> List version/Version -> Nat -> I64 -> I64
+select-times q vs k n = if k == 0 then n else select-times q vs (k - 1) (count-selected q vs n)
+
+select: Bytes -> List version/Version -> Nat -> I64
+select text vs k = case req/parse text of
+  Err _ -> -1
+  Ok q -> select-times q vs k 0
+
+-- python-semver --------------------------------------------------------------------
+
+py-texts: List String -> [IO] List Held
+py-texts xs = case xs of
+  Nil -> []
+  Cons x rest -> do
+    h <- py-str x
+    more <- py-texts rest
+    h : more
+
+py-read: List Held -> [IO] List Held
+py-read xs = case xs of
+  Nil -> []
+  Cons x rest -> do
+    v <- py-parse x
+    more <- py-read rest
+    v : more
+
+py-count-read: List Held -> I64 -> [IO] I64
+py-count-read xs n = case xs of
+  Nil -> n
+  Cons x rest -> do
+    v <- py-parse x
+    _ <- release v
+    py-count-read rest (wrapping-add-i64 n 1)
+
+py-count-before: List Held -> I64 -> [IO] I64
+py-count-before vs n = case vs of
+  Nil -> n
+  Cons v rest -> case rest of
+    Nil -> n
+    Cons w _ -> do
+      b <- py-lt v w
+      py-count-before rest (wrapping-add-i64 n b)
+
+py-count-matched: List Held -> List Held -> I64 -> [IO] I64
+py-count-matched rs vs n = case rs of
+  Nil -> n
+  Cons r more -> case vs of
+    Nil -> n
+    Cons v rest -> do
+      b <- py-match v r
+      py-count-matched more rest (wrapping-add-i64 n b)
+
+-- | `one` run `k` times over.
+#[decreases(k)]
+py-times: (I64 -> [IO] I64) -> Nat -> I64 -> [IO] I64
+py-times one k n =
+  if k == 0 then n else do
+    m <- one n
+    py-times one (k - 1) m
+
+-- Timing ---------------------------------------------------------------------------
+
+sp: String -> String -> String
+sp a b = string/concat a (string/concat " " b)
+
+-- | One timed call. The CPU clocks are read outside the wall clock, so their own cost stays out
+-- of the wall time.
+timed: String -> String -> (Unit -> [IO] I64) -> [IO] Unit
+timed workload name call = do
+  c0 <- cpu-now
+  p0 <- process-cpu-ns
+  h0 <- thread-cpu-ns
+  t0 <- now-ns
+  answer <- call ()
+  t1 <- now-ns
+  h1 <- thread-cpu-ns
+  p1 <- process-cpu-ns
+  c1 <- cpu-now
+  say (sp workload (sp name (string/join (list/map string/from-i64 [
+    wrapping-sub-i64 t1 t0, wrapping-sub-i64 h1 h0, wrapping-sub-i64 p1 p0, c0, c1, answer]) " ")))
+
+-- | What every library works on.
+data Work = {
+  texts: List Bytes, read: List version/Version, asked: List Bytes, once: Bytes,
+  rust: Held, py-versions: List Held, py-parsed: List Held, py-asked: List Held }
+
+round: Work -> Held -> [IO] Unit
+round w once = do
+  let k = nat-of passes
+  _ <- timed "parse" "cinch-semver" (\_ -> parse-times w.texts k 0)
+  _ <- timed "parse" "semver-rs" (\_ -> rs-parse w.rust passes)
+  _ <- timed "parse" "python-semver" (\_ -> py-times (py-count-read w.py-versions) k 0)
+  _ <- timed "compare" "cinch-semver" (\_ -> compare-times w.read k 0)
+  _ <- timed "compare" "semver-rs" (\_ -> rs-compare w.rust passes)
+  _ <- timed "compare" "python-semver" (\_ -> py-times (py-count-before w.py-parsed) k 0)
+  _ <- timed "match/text" "cinch-semver" (\_ -> match-times w.asked w.read k 0)
+  _ <- timed "match/text" "semver-rs" (\_ -> rs-match w.rust passes)
+  _ <- timed "match/text" "python-semver" (\_ -> py-times (py-count-matched w.py-asked w.py-parsed) k 0)
+  _ <- timed "match/once" "cinch-semver" (\_ -> select w.once w.read k)
+  timed "match/once" "semver-rs" (\_ -> rs-select w.rust once passes)
+
+#[decreases(k)]
+rounds: Work -> Held -> Nat -> [IO] Unit
+rounds w once k =
+  if k == 0 then () else do
+    _ <- round w once
+    rounds w once (k - 1)
+
+main: [IO] Int
+main = do
+  let texts = list/map string/to-bytes versions
+  let read = read-all texts
+  if list/length read /= list/length versions then 1 else do
+    k <- rounds-from 21
+    rust <- with-text (lines versions) (\v -> with-text (lines requirements) (\r -> rs-work v r))
+    py-versions <- py-texts versions
+    py-parsed <- py-read py-versions
+    py-asked <- py-texts requirements
+    let w = Work {
+      texts = texts, read = read, asked = list/map string/to-bytes requirements, once = string/to-bytes between,
+      rust = rust, py-versions = py-versions, py-parsed = py-parsed, py-asked = py-asked }
+    _ <- with-text between (\once -> rounds w once (nat-of k))
+    0

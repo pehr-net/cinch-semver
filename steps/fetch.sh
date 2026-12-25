@@ -1,5 +1,5 @@
 # The upstreams the conformance step judges by, each at upstream.json's commit, and the Rust crate
-# conformance/reference locks; runs none of them (port.json, step "fetch", in the fetch sandbox).
+# conformance/reference and routes/crates lock; runs none of them (port.json, step "fetch", in the fetch sandbox).
 set -e
 python3 -I -c '
 import json
@@ -13,4 +13,4 @@ for k, u in json.load(open("upstream.json"))["upstreams"].items():
   fi
   git -C "$dir" log -1 --format="$name %H %cs"
 done
-cargo fetch --locked --quiet --manifest-path conformance/reference/Cargo.toml 2>&1
+for manifest in conformance/reference routes/crates; do cargo fetch --locked --quiet --manifest-path $manifest/Cargo.toml 2>&1; done
