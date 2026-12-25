@@ -76,6 +76,13 @@ Run on 2026-12-25 with no differences (conformance/verdict.txt). 721 of the vers
 No speed has been measured for publication yet. `run.py compare` times this library, the Rust crate and
 python-semver on the same versions and requirements, in one process and on one clock (compare.cinch).
 
+Planned: reading a version without a box for each of its numbers. By instruction count, more than
+half of `version/parse` goes to allocating and freeing small results: `number` returns each of the
+three numbers in a box of its own, and the version and its `Ok` are two more. One loop that reads all
+three and builds the version once would save the first three. It rewrites the function that three
+claims cover, so `parser-bounds`, `parser-no-fault` and `parser-terminates` must be proved again
+with it.
+
 ## Friction met
 
 What slowed the port, by number in the Cinch Patch Series' friction log
