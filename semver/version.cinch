@@ -50,6 +50,11 @@ number b n p pos =
 digit: I64 -> U64
 digit c = wrapping-i64-to-u64 (wrapping-sub-i64 c 48)
 
+-- | Whether `v` with the digit `d` behind it is past 2^64 - 1.
+#[inline(always)]
+too-large: U64 -> U64 -> Bool
+too-large v d = gt-u64 v 1844674407370955161 || (eq-u64 v 1844674407370955161 && gt-u64 d 5)
+
 -- | The digits from `p`, after some that make `v`.
 #[decreases(n - p)]
 digits: Bytes -> I64 -> I64 -> U64 -> Position -> Number
@@ -59,7 +64,7 @@ digits b n p v pos =
       if is-digit c then
           let d = digit c in
           if eq-u64 v 0 then NumberErr (LeadingZero pos)
-            else if gt-u64 v 1844674407370955161 || (eq-u64 v 1844674407370955161 && gt-u64 d 5) then NumberErr (Overflow pos)
+            else if too-large v d then NumberErr (Overflow pos)
             else digits b n (wrapping-add-i64 p 1) (wrapping-add-u64 (wrapping-mul-u64 v 10) d) pos
         else Number v p
     else Number v p
@@ -70,22 +75,35 @@ digits b n p v pos =
 parse: Bytes -> Result Error Version
 parse b =
   let n = bytes/len-i64 b in
-  if n == 0 then Err Empty
-    else case number b n 0 Major of
-      NumberErr e -> Err e
-      Number a p -> if byte-at b p /= 46 then Err (no-dot b p Major)
-        else case number b n (wrapping-add-i64 p 1) Minor of
-          NumberErr e -> Err e
-          Number c q -> if byte-at b q /= 46 then Err (no-dot b q Minor)
-            else case number b n (wrapping-add-i64 q 1) Patch of
-              NumberErr e -> Err e
-              Number d r -> if r == n then Ok (version-new a c d) else suffix b n r a c d
+  if n == 0 then Err Empty else three b n 0 0 0 0 0 0
+
+-- | The three numbers and what follows them, in one loop, so that nothing is made for a number but the
+-- version it ends in. `p` is in number `k` (0, 1, 2), which began at `from` and is `v` so far; `a` and `c`
+-- are the numbers before it. The rules for a number are those of `digits`.
+#[decreases(n - p)]
+three: Bytes -> I64 -> I64 -> I64 -> I64 -> U64 -> U64 -> U64 -> Result Error Version
+three b n p from k a c v =
+  if p < n then
+      let x = byte-at b p in
+      if is-digit x then
+          let d = digit x in
+          if p == from then three b n (wrapping-add-i64 p 1) from k a c d
+            else if eq-u64 v 0 then Err (LeadingZero (place k))
+            else if too-large v d then Err (Overflow (place k))
+            else three b n (wrapping-add-i64 p 1) from k a c (wrapping-add-u64 (wrapping-mul-u64 v 10) d)
+        else if p == from then Err (UnexpectedChar (place k) (char-text b p))
+        else if k == 2 then suffix b n p a c v
+        else if x /= 46 then Err (UnexpectedCharAfter (place k) (char-text b p))
+        else if k == 0 then three b n (wrapping-add-i64 p 1) (wrapping-add-i64 p 1) 1 v c 0
+        else three b n (wrapping-add-i64 p 1) (wrapping-add-i64 p 1) 2 a v 0
+    else if p == from || k /= 2 then Err (UnexpectedEnd (place k))
+    else Ok (version-new a c v)
+
+place: I64 -> Position
+place k = if k == 0 then Major else if k == 1 then Minor else Patch
 
 parse-text: String -> Result Error Version
 parse-text s = parse (string/to-bytes s)
-
-no-dot: Bytes -> I64 -> Position -> Error
-no-dot b p pos = if byte-at b p < 0 then UnexpectedEnd pos else UnexpectedCharAfter pos (char-text b p)
 
 -- | What follows the three numbers, from `p`: a pre-release, a build, or both.
 suffix: Bytes -> I64 -> I64 -> U64 -> U64 -> U64 -> Result Error Version
