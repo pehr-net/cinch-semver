@@ -344,9 +344,9 @@
    "subject": "read, order and match semantic versions",
    "cases": {
     "parse": "read 16 versions, 400 times",
-    "compare": "order 16 versions already read, 400 times",
+    "compare": "order 16 versions already read, 4,000 times",
     "match/text": "read 12 requirements such as >=1.2.3 and ask each of a version, 400 times",
-    "match/once": "ask one requirement, already read, of 16 versions, 400 times"
+    "match/once": "ask one requirement, already read, of 16 versions, 4,000 times"
    }
   }
  }

@@ -95,8 +95,9 @@ def main():
             "thread's CPU time as cpu_time, the process's as process_cpu_time",
             port_commit=args.port_commit, host=args.host,
             upstreams=record.upstreams(HERE.parent / "upstream.json"),
-            notes="400 passes over 16 versions, or over 12 requirements of one comparator, each beside the "
-                  "release it is asked of. python-semver has no requirement of two comparators, so "
+            notes="parse: 400 passes over 16 versions. match/text: 400 over 12 requirements of one "
+                  "comparator, each beside the release it is asked of. compare and match/once: 4,000 "
+                  "passes over the 16 versions already read. python-semver has no requirement of two comparators, so "
                   "match/once is the crate's and this library's alone.")
     env = dict(os.environ, PYTHONPATH=args.site)  # for the route's embedded CPython
     samples, answers = [], {}

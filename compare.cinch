@@ -11,7 +11,7 @@
 --   match/text      read 12 requirements of one comparator, and ask each of one release.
 --   match/once      read one requirement of two comparators, and ask it of each of the 16.
 --
--- Each runs `passes` times over. The answer counts the versions read, in order, or matched, and
+-- The cases that read text run `passes` times over, the two shorter ones `more-passes`. The answer counts the versions read, in order, or matched, and
 -- every library must give the same.
 --
 -- The crate's loops are Rust (competitors/src/lib.rs), so it pays for one call through the route a
@@ -68,6 +68,9 @@ between = ">=1.0.0, <4.0.0"
 
 passes: I64
 passes = 400
+
+more-passes: I64
+more-passes = 4000
 
 nat-of: I64 -> Nat
 nat-of x = if 0 <= x then nat/from-i64 x else 0
@@ -217,17 +220,18 @@ data Work = {
 round: Work -> Held -> [IO] Unit
 round w once = do
   let k = nat-of passes
+  let more = nat-of more-passes
   _ <- timed "parse" "cinch-semver" (\_ -> parse-times w.texts k 0)
   _ <- timed "parse" "semver-rs" (\_ -> rs-parse w.rust passes)
   _ <- timed "parse" "python-semver" (\_ -> py-times (py-count-read w.py-versions) k 0)
-  _ <- timed "compare" "cinch-semver" (\_ -> compare-times w.read k 0)
-  _ <- timed "compare" "semver-rs" (\_ -> rs-compare w.rust passes)
-  _ <- timed "compare" "python-semver" (\_ -> py-times (py-count-before w.py-parsed) k 0)
+  _ <- timed "compare" "cinch-semver" (\_ -> compare-times w.read more 0)
+  _ <- timed "compare" "semver-rs" (\_ -> rs-compare w.rust more-passes)
+  _ <- timed "compare" "python-semver" (\_ -> py-times (py-count-before w.py-parsed) more 0)
   _ <- timed "match/text" "cinch-semver" (\_ -> match-times w.asked w.read k 0)
   _ <- timed "match/text" "semver-rs" (\_ -> rs-match w.rust passes)
   _ <- timed "match/text" "python-semver" (\_ -> py-times (py-count-matched w.py-asked w.py-parsed) k 0)
-  _ <- timed "match/once" "cinch-semver" (\_ -> select w.once w.read k)
-  timed "match/once" "semver-rs" (\_ -> rs-select w.rust once passes)
+  _ <- timed "match/once" "cinch-semver" (\_ -> select w.once w.read more)
+  timed "match/once" "semver-rs" (\_ -> rs-select w.rust once more-passes)
 
 #[decreases(k)]
 rounds: Work -> Held -> Nat -> [IO] Unit
