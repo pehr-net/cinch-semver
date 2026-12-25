@@ -56,7 +56,9 @@ whichever of these can speak to it:
 | python-semver 3.2.2, written apart from the crate | the same | BSD-3-Clause |
 | The Rust crate 1.0.28 | every answer: requirements, matching, and each error message word for word | MIT OR Apache-2.0 |
 
-For requirements the crate is the only judge, since it is where Cargo's rules are written down.
+**For requirements the crate is the only judge, and it is also what this port follows.** Agreement there
+shows that the port is faithful, not that the crate is right: a mistake of the crate's would be
+repeated here unseen. No other project reads Cargo's rules that we know of.
 All four are fetched at upstream.json's pins and none is copied here.
 
 Not run yet.
