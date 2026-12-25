@@ -84,8 +84,8 @@ requirements, in one process and on one clock (compare.cinch). It has not run ye
 What slowed the port, by number in the Cinch Patch Series' friction log
 ([friction.md](https://github.com/pehr-net/cinch-patch-series/blob/main/friction.md)). Nothing here was new to it.
 
-- **13**: a parameter named by a reserved word is refused without the word being called reserved. It cost
-  a reading of the whole module before the first build.
+- **13**: a parameter named by a reserved word is refused without the word being called reserved. One
+  such name was found by reading, before the first build.
 - **118 and 120**: a name used again inside a `let` or a pattern can silently mean the outer one. The
   library uses no name again, which a text search checks.
 
