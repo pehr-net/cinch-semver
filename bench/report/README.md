@@ -4,6 +4,37 @@
 
 Every bench record in [bench/results/](../results/), newest first, rendered by portbench render.py (its README says what a record holds and how these figures are computed). A figure is quoted with its machine and compiler, and between implementations only within one run.
 
+## cinch-semver against semver-rs: from 1.8x slower (match/once) to 7.1x slower (match/text) (time per call, lower is faster): read, order and match semantic versions · semver/compare/2026-12-25T1335-chatg
+
+Reference: `semver/compare/2026-12-25T1335-chatg`.
+
+- Machine: chatg, 12 cores (Intel(R) Core(TM) Ultra X7 358H, microcode 0x11a), a KVM guest on girdwood, kernel 7.0.0-56-generic, load 0.9, 1.0, 2.3 at the start
+- Compiler: Cinch Stage 3 at upstream `dd48b4847` (2026-12-24), unpatched; `--opt 2`, LTO thin
+- Implementations:
+  - cinch-semver (Cinch): cinch-semver at `13cd370b3`
+  - semver-rs (Rust crate): semver 1.0.28, cinch-bindings' crates route, one call a case: the loops are Rust (competitors/src/lib.rs)
+  - python-semver (Python package): semver 3.2.2, cinch-bindings' pypi route, CPython embedded, one call a version
+- Upstream: semver 1.0.28 `7625c7aa3`, specification `f99d54851`, python-semver 3.2.2 `75decc013`, node-semver v7.8.6 `b37b033b5`
+- Launches: 10, each 20 rounds measured after 1 warm-up, the implementations interleaved within each round; every interval is over the launches; clock: portbench's clocks (clocks.rs) around one call: CLOCK_MONOTONIC as real_time, the calling thread's CPU time as cpu_time, the process's as process_cpu_time
+- Run: steal 0.00% of the machine's CPU time; other work kept 0.01 CPUs busy on average; process CPU time over wall time cinch-semver 1.00, semver-rs 1.01, python-semver 1.00
+- Notes: parse: 400 passes over 16 versions. match/text: 400 over 12 requirements of one comparator, each beside the release it is asked of. compare and match/once: 4,000 passes over the 16 versions already read. python-semver has no requirement of two comparators, so match/once is the crate's and this library's alone.
+- Record: [2026-12-25T1335-chatg.json](../results/2026-12-25T1335-chatg.json)
+
+![cinch-semver against semver-rs: from 1.8x slower (match/once) to 7.1x slower (match/text) (time per call, lower is faster): read, order and match semantic versions · semver/compare/2026-12-25T1335-chatg](./2026-12-25T1335-chatg.svg)
+
+Each round is a faint dot and each median a large one with its 95% interval; the axis is logarithmic.
+
+**read, order and match semantic versions, `semver/compare/2026-12-25T1335-chatg`: time per call in milliseconds, and Cinch's time over each other's.** Cinch is faster than semver-rs in 0 of 4 cases and slower in 4; faster than python-semver in 3 of 3 cases. A time is the median of 10 launches' medians, each over 20 rounds; a ratio is each launch's median of its rounds paired, then the median over launches, and below 1 Cinch is faster.
+
+| case: what it times | cinch-semver, ms per call | semver-rs, ms per call | Cinch / semver-rs, time ratio, below 1 = Cinch faster | python-semver, ms per call | Cinch / python-semver, time ratio, below 1 = Cinch faster |
+|---|---|---|---|---|---|
+| read 16 versions, 400 times (parse) | 0.310 | 0.0472 | 6.58 | 22.9 | 0.0135 |
+| order 16 versions already read, 4,000 times (compare) | 0.165 | 0.0671 | 2.43 | 53.2 | 0.00309 |
+| read 12 requirements such as >=1.2.3 and ask each of a version, 400 times (match/text) | 0.614 | 0.0870 | 7.10 | 20.0 | 0.0308 |
+| ask one requirement, already read, of 16 versions, 4,000 times (match/once) | 0.422 | 0.239 | 1.77 |  |  |
+
+Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs).
+
 ## cinch-semver against semver-rs: from 1.7x slower (match/once) to 8.9x slower (parse) (time per call, lower is faster): read, order and match semantic versions · semver/compare/2026-12-25T1028-chatg
 
 Reference: `semver/compare/2026-12-25T1028-chatg`.
