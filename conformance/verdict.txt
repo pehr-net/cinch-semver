@@ -1,0 +1,11 @@
+Rust crate, matching: 60000 of 60000 agree
+Rust crate, order: 40030 of 40030 agree
+Rust crate, requirements: 40000 of 40000 agree
+Rust crate, versions: 40021 of 40021 agree
+python-semver, precedence: 28536 of 28536 agree
+python-semver, versions: 39300 of 39300 agree
+specification and npm examples: 51 of 51 agree
+specification, its regular expression: 40021 of 40021 agree
+text written back: 20413 of 20413 agree
+721 versions past 2^64 - 1, which the specification allows and this library refuses
+our answers by kind: {'accepted': 112803, 'unexpected character ': 18698, 'invalid leading zero in pre-release identifier': 13290, 'unexpected character after wildcard in version req': 5965, 'empty identifier segment in pre-release identifier': 4132, 'expected comma after patch version number, found ': 3154, 'value of major version number exceeds u64::MAX': 3057, 'expected comma after major version number, found ': 2760, 'invalid leading zero in major version number': 2750, 'value of minor version number exceeds u64::MAX': 2263, 'empty identifier segment in build metadata': 1973, 'value of patch version number exceeds u64::MAX': 1666, 'invalid leading zero in minor version number': 1642, 'expected comma after minor version number, found ': 1575, 'unexpected end of input while parsing major version number': 1135, 'invalid leading zero in patch version number': 1117, 'unexpected end of input while parsing minor version number': 938, 'unexpected end of input while parsing patch version number': 391, 'expected comma after pre-release identifier, found ': 338, 'wildcard req (*) must be the only comparator in the version req': 290, 'expected comma after build metadata, found ': 96, 'excessive number of version comparators': 9, 'wildcard req (x) must be the only comparator in the version req': 7, 'wildcard req (X) must be the only comparator in the version req': 2}

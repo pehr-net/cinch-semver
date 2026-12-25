@@ -12,9 +12,10 @@ requirement, the bug is ours.
 
 ## Status
 
-As of 2026-12-25 the library compiles with the pinned Cinch and its 15 tests by hand pass. **It has not
-been compared with the crate yet, and no claim has been checked.** The comparison, the proof programs
-and the functions for Rust and Python are written and have not run. Until they have, read the claims
+As of 2026-12-25 the library compiles with the pinned Cinch and its 15 tests by hand pass. **Its answers
+to 180,051 questions agree with every judge that can speak to them** (Conformance, below). Version requirements
+have only the crate as judge, which is also what this port follows. The functions for Rust and Python are
+written and have not run, and the claims have not been checked. Until they have, read the claims
 below as what is meant to be shown, and do not depend on this library.
 
 ## Scope
@@ -61,7 +62,8 @@ shows that the port is faithful, not that the crate is right: a mistake of the c
 repeated here unseen. No other project reads Cargo's rules that we know of.
 All four are fetched at upstream.json's pins and none is copied here.
 
-Not run yet.
+Run on 2026-12-25 with no differences (conformance/verdict.txt). 721 of the versions asked have a number past
+2^64 - 1, which the specification allows; this library refuses them, as the crate does.
 
 ## Working here
 
