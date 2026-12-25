@@ -19,8 +19,8 @@
 import data/bytes as bytes
 import data/core (Err, Ok)
 import data/string as string
-import route/lent (lent-bytes, lent-out)
-import semver/error (Error (..), error-text)
+import route/lent (lent-at, lent-bytes, lent-out)
+import semver/error (Empty, EmptySegment, Error, ExcessiveComparators, ExpectedCommaFound, IllegalCharacter, LeadingZero, Overflow, UnexpectedAfterWildcard, UnexpectedChar, UnexpectedCharAfter, UnexpectedEnd, WildcardNotTheOnlyComparator, error-text)
 import semver/req as req
 import semver/version as version
 
@@ -72,16 +72,16 @@ matches requirement r-len text v-len = case req/parse (lent-bytes requirement r-
 canonical-req: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
 canonical-req text len out cap = case req/parse (lent-bytes text len) of
   Err e -> wrapping-sub-i64 0 (code e)
-  Ok r -> lent-out (string/to-bytes (req/to-text r)) out cap
+  Ok r -> lent-out (string/to-bytes (req/to-text r)) (lent-at out) cap
 
 explain-version: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
 explain-version text len out cap = case version/parse (lent-bytes text len) of
-  Err e -> lent-out (string/to-bytes (error-text e)) out cap
+  Err e -> lent-out (string/to-bytes (error-text e)) (lent-at out) cap
   Ok _ -> 0
 
 explain-req: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
 explain-req text len out cap = case req/parse (lent-bytes text len) of
-  Err e -> lent-out (string/to-bytes (error-text e)) out cap
+  Err e -> lent-out (string/to-bytes (error-text e)) (lent-at out) cap
   Ok _ -> 0
 
 foreign export ccall "sv_check_version" check-version: RawPtr U8 -> I64 -> I64

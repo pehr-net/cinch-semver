@@ -8,7 +8,7 @@ import data/list as list
 import data/string (String)
 import data/string as string
 import semver/error (error-text)
-import semver/req (Req, comparator-text, matches, parse-comparator, to-text)
+import semver/req (Req, comparator-matches, comparator-text, matches, parse-comparator, star, to-text)
 import semver/req as req
 import semver/version as version
 import tests/check (Outcome, expect-text, expect-true, outcome)
@@ -35,6 +35,14 @@ comparator-shown: String -> String
 comparator-shown s = case parse-comparator (string/to-bytes s) of
   Err e -> error-text e
   Ok c -> comparator-text c
+
+-- | The same, of one comparator.
+comparator-answer: String -> String -> String
+comparator-answer c v = case parse-comparator (string/to-bytes c) of
+  Err e -> error-text e
+  Ok x -> case version/parse-text v of
+    Err e -> error-text e
+    Ok y -> if comparator-matches x y then "yes" else "no"
 
 -- | "yes", "no", or the error's text.
 answer: String -> String -> String
@@ -88,7 +96,7 @@ req-tests _ = [
     ("=1.2.3 || =2.3.4", "expected comma after patch version number, found '|'"),
     ("1.1 || =1.2.3", "expected comma after minor version number, found '|'"),
     ("6.* || 8.* || >= 10.*", "expected comma after minor version number, found '|'"),
-    ("\0", "unexpected character '\\0' while parsing major version number"),
+    ("\u{0}", "unexpected character '\\0' while parsing major version number"),
     (">= >= 0.0.2", "unexpected character '>' while parsing major version number"),
     (">== 0.0.2", "unexpected character '=' while parsing major version number"),
     ("a.0.0", "unexpected character 'a' while parsing major version number"),
@@ -179,5 +187,15 @@ req-tests _ = [
     ("1.*.", "unexpected character after wildcard in version req"),
     ("1.2.3+4ÿ", "unexpected character 'ÿ' after build metadata")
   ]),
-  outcome "identifiers that start with a digit" (operator-cases ["=", ">", ">=", "<", "<=", "~", "^"])
+  outcome "identifiers that start with a digit" (operator-cases ["=", ">", ">=", "<", "<=", "~", "^"]),
+  outcome "the requirement any release meets" [
+    expect-text "star" (to-text star) "*",
+    expect-true "star takes 1.0.0" (matches star (version/version-new 1 0 0))
+  ],
+  outcome "one comparator" [
+    expect-text "~1.2 on 1.2.9" (comparator-answer "~1.2" "1.2.9") "yes",
+    expect-text "~1.2 on 1.3.0" (comparator-answer "~1.2" "1.3.0") "no",
+    expect-text ">1.2.3 on 1.3.0-a" (comparator-answer ">1.2.3" "1.3.0-a") "no",
+    expect-text ">1.3.0-a on 1.3.0-b" (comparator-answer ">1.3.0-a" "1.3.0-b") "yes"
+  ]
 ]

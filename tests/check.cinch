@@ -20,11 +20,11 @@ first-failure cs = case cs of
     Some m -> Some m
     None -> first-failure rest
 
--- | `got` against `want`, reported with the input `of` that gave it.
+-- | `got` against `want`, reported with the input `given` that gave it.
 expect-text: String -> String -> String -> Option String
-expect-text of got want =
+expect-text given got want =
   if eq-i64 (string/compare got want) 0 then None
-    else Some (string/concat-all ["\"", of, "\" gave \"", got, "\", expected \"", want, "\""])
+    else Some (string/concat-all ["\"", given, "\" gave \"", got, "\", expected \"", want, "\""])
 
 expect-true: String -> Bool -> Option String
 expect-true what ok = if ok then None else Some what

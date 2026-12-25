@@ -74,11 +74,11 @@ main: [IO] Int
 main = do
   words <- args
   case words of
-    Nil -> 2
-    Cons path _ -> do
+    Ok (Cons path _) -> do
       got <- slurp path
       case got of
         None -> 2
         Some b -> do
           _ <- ioWrite (string/to-bytes (string/concat-all (reverse (answers b (bytes/len-i64 b) 0 Nil))))
           0
+    _ -> 2

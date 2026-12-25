@@ -113,7 +113,7 @@ version-tests _ = [
     ("1.2.3++", "empty identifier segment in build metadata"),
     ("07", "invalid leading zero in major version number"),
     ("111111111111111111111.0.0", "value of major version number exceeds u64::MAX"),
-    ("8\0", "unexpected character '\\0' after major version number")
+    ("8\u{0}", "unexpected character '\\0' after major version number")
   ]),
   outcome "version parts" (part-cases [
     ("1.2.3", 1, 2, 3, "", ""),
@@ -169,5 +169,5 @@ version-tests _ = [
     expect-text "aaaaaaaaa bbbbbbbbb" (pre-stands "aaaaaaaaa" "bbbbbbbbb") "<",
     expect-text "1 001" (build-stands "1" "001") "<"
   ],
-  outcome "an identifier's error" [expect-text "1.b and a zero byte" (pre-error "1.b\0") "unexpected character in pre-release identifier"]
+  outcome "an identifier's error" [expect-text "1.b and a zero byte" (pre-error "1.b\u{0}") "unexpected character in pre-release identifier"]
 ]
