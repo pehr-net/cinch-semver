@@ -37,6 +37,14 @@
   {"name": "precedence-long", "export": "compare_precedence", "args": [{"file": "long-a.bin"}, {"file": "long-b.bin"}], "returns": -1},
   {"name": "order-long", "export": "compare", "args": [{"file": "long-b.bin"}, {"file": "long-a.bin"}], "returns": 1},
   {"name": "req-thirty-two", "export": "check_req", "args": [{"hex": "3e3d312c203e3d322c203e3d332c203e3d342c203e3d352c203e3d362c203e3d372c203e3d382c203e3d392c203e3d31302c203e3d31312c203e3d31322c203e3d31332c203e3d31342c203e3d31352c203e3d31362c203e3d31372c203e3d31382c203e3d31392c203e3d32302c203e3d32312c203e3d32322c203e3d32332c203e3d32342c203e3d32352c203e3d32362c203e3d32372c203e3d32382c203e3d32392c203e3d33302c203e3d33312c203e3d3332"}], "returns": 0},
-  {"name": "precedence-long-number", "export": "compare_precedence", "args": [{"file": "long-1.bin"}, {"file": "long-2.bin"}], "returns": -1}
+  {"name": "precedence-long-number", "export": "compare_precedence", "args": [{"file": "long-1.bin"}, {"file": "long-2.bin"}], "returns": -1},
+  {"name": "matches-long-version", "export": "matches", "args": [{"hex": "3e3d312e302e302d61"}, {"file": "long-b.bin"}], "returns": 1},
+  {"name": "matches-long-both", "export": "matches", "args": [{"file": "long-above.bin"}, {"file": "long-b.bin"}], "returns": 1},
+  {"name": "matches-long-not", "export": "matches", "args": [{"file": "long-above.bin"}, {"file": "long-a.bin"}], "returns": 0},
+  {"name": "req-long", "export": "check_req", "args": [{"file": "long-req.bin"}], "returns": 0},
+  {"name": "req-long-spaces", "export": "check_req", "args": [{"file": "long-spaces.bin"}], "returns": 0},
+  {"name": "canonical-long", "export": "canonical_req", "args": [{"file": "long-req.bin"}], "output_len": 998676, "output_sha256": "0f9b8a24b6eea748921f1930fb01293780ea41e18f72632fbffe46b40be7df5e"},
+  {"name": "explain-version-long", "export": "explain_version", "args": [{"file": "long-a.bin"}], "output_len": 0, "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+  {"name": "explain-req-long", "export": "explain_req", "args": [{"file": "long-req.bin"}], "output_len": 0, "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
  ]
 }

@@ -11,6 +11,7 @@
   "proofs",
   "conformance/corpus.py",
   "conformance/judge.py",
+  "conformance/long-routes.py",
   "conformance/reference/Cargo.toml",
   "conformance/reference/Cargo.lock",
   "conformance/reference/src",
