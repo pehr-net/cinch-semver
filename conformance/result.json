@@ -3,7 +3,7 @@
  "passed": 200051,
  "total": 200051,
  "date": "2026-12-25",
- "port_commit": "7e2fcdcd1",
+ "port_commit": "9f6f0a165",
  "sections": {
   "Rust crate, a version changed": {
    "passed": 12000,
