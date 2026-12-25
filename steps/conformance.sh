@@ -1,5 +1,6 @@
 # Ask this library, built by Stage 3, and the Rust crate the same questions, and judge the answers
-# (conformance/judge.py); the verdict is printed and brought back (port.json, step "conformance").
+# (conformance/judge.py); the verdict is printed, and brought back with
+# its counts (port.json, step "conformance").
 # Argument: the optimisation level (2).
 set -eo pipefail
 at="$PORT_CACHE/conformance"; mkdir -p "$at"
@@ -10,4 +11,4 @@ export PYTHONPATH="$PORT_SRC/python-semver/src" PYTHONDONTWRITEBYTECODE=1
 python3 conformance/judge.py questions "$PORT_SRC" "$at/questions.txt"
 "$PORT_CACHE/programs/testee" "$at/questions.txt" > "$at/ours.txt"
 "$at/target/release/reference" "$at/questions.txt" > "$at/crate.txt"
-python3 conformance/judge.py judge "$PORT_SRC" "$at/questions.txt" "$at/ours.txt" "$at/crate.txt" | tee "$PORT_OUT/verdict.txt"
+python3 conformance/judge.py judge "$PORT_SRC" "$at/questions.txt" "$at/ours.txt" "$at/crate.txt" "$PORT_OUT/result.json" | tee "$PORT_OUT/verdict.txt"

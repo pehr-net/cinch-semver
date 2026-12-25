@@ -8,10 +8,12 @@ what can speak to it (README, "Conformance"):
   the Rust crate                               every answer, requirements and messages included
 
     judge.py questions SOURCES CORPUS          write the questions
-    judge.py judge SOURCES CORPUS OURS CRATE   compare the answers; exit 1 on any difference
-                                               nobody expects
+    judge.py judge SOURCES CORPUS OURS CRATE RESULT   compare the answers and write the counts to
+                                               RESULT; exit 1 on any difference
 SOURCES holds the upstreams at upstream.json's pins (steps/fetch.sh). PYTHONPATH names python-semver's.
 """
+import datetime
+import json
 import re
 import sys
 from collections import Counter
@@ -20,6 +22,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import corpus  # noqa: E402
 
+SUITE = ('generated versions and requirements, and the examples of the specification and npm, held against the Rust '
+         'crate semver 1.0.28; requirements are judged only by that crate, which this port follows')
 SEED, COUNT = 20261225, 20000
 TOP = 2**64 - 1
 
@@ -65,7 +69,7 @@ def fits(m):
     return all(int(m[k]) <= TOP for k in ('major', 'minor', 'patch'))
 
 
-def judge(sources, asked, ours, crate):
+def judge(sources, asked, ours, crate, result):
     from semver import Version
     pattern, _ = spec(sources)
     known = fixed(sources)
@@ -108,6 +112,12 @@ def judge(sources, asked, ours, crate):
     for what, n in beyond.items():
         print(f'{n} {what}')
     print('our answers by kind:', dict(kinds.most_common()))
+    # The total is the crate's, which answers every question; the other judges' questions are among those.
+    crate_seen, crate_wrong = (sum(n for who, n in c.items() if who.startswith('Rust crate')) for c in (seen, wrong))
+    result.write_text(json.dumps({
+        'suite': SUITE, 'passed': crate_seen - crate_wrong, 'total': crate_seen,
+        'date': datetime.datetime.now(datetime.UTC).date().isoformat(),
+        'sections': {who: {'passed': n - wrong[who], 'total': n} for who, n in sorted(seen.items())}}, indent=1) + '\n')
     return 1 if wrong else 0
 
 

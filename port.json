@@ -50,12 +50,17 @@
    "script": "steps/stage3.sh"
   },
   "conformance": {
-   "help": "this library, the Rust crate, python-semver and the specification's regular expression on the same texts; the verdict into conformance/verdict.txt",
+   "help": "this library, the Rust crate, python-semver and the specification's regular expression on the same texts; the verdict and its counts into conformance/",
    "sandbox": "build",
    "script": "steps/conformance.sh",
    "bring_back": [
     {
      "from": "verdict.txt",
+     "to": "conformance/",
+     "as": "file"
+    },
+    {
+     "from": "result.json",
      "to": "conformance/",
      "as": "file"
     }

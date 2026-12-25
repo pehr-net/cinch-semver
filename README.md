@@ -14,19 +14,19 @@ requirement, the bug is ours.
 
 As of 2026-12-25 the library compiles with the pinned Cinch and its 15 tests by hand pass. **Its answers
 to 180,051 questions agree with every judge that can speak to them** (Conformance, below). Version requirements
-have only the crate as judge, which is also what this port follows. The functions for Rust and Python are
-written and have not run, and the claims have not been checked. Until they have, read the claims
-below as what is meant to be shown, and do not depend on this library.
+have only the crate as judge, which is also what this port follows. Its claims
+are proved (below), for the compiler and options proofs/result.json names. The functions for Rust and
+Python are written and have never run.
 
 ## Scope
 
 | Part | Whose rules | State |
 | --- | --- | --- |
-| Reading a version | Semantic Versioning 2.0.0. Each of the three numbers must fit an unsigned 64-bit integer, as in the crate; the specification sets no limit. Numbers inside a pre-release may be of any length | Written |
-| Precedence of two versions | Semantic Versioning 2.0.0, item 11 | Written |
-| A total order, build metadata included | The Rust crate's. The specification gives build metadata no place in precedence | Written |
-| Writing a version back | The specification's one spelling | Written |
-| Requirements: `=`, `>`, `>=`, `<`, `<=`, `~`, `^`, `*`, up to 32 joined by commas | **Cargo's, as the Rust crate reads them.** The specification defines no requirement syntax, and Cargo's rules are not npm's nor Python's | Written |
+| Reading a version | Semantic Versioning 2.0.0. Each of the three numbers must fit an unsigned 64-bit integer, as in the crate; the specification sets no limit. Numbers inside a pre-release may be of any length | Tested |
+| Precedence of two versions | Semantic Versioning 2.0.0, item 11 | Tested |
+| A total order, build metadata included | The Rust crate's. The specification gives build metadata no place in precedence | Tested |
+| Writing a version back | The specification's one spelling | Tested |
+| Requirements: `=`, `>`, `>=`, `<`, `<=`, `~`, `^`, `*`, up to 32 joined by commas | **Cargo's, as the Rust crate reads them.** The specification defines no requirement syntax, and Cargo's rules are not npm's nor Python's | Tested |
 | npm ranges (`1.2 - 1.4`, `a \|\| b`), `v1.2.3`, a missing minor or patch number in a version | None | Left out: neither the specification nor the crate reads them |
 | Raising a version (`bump_minor` and the like in python-semver) | None | Left out: the crate has none |
 
