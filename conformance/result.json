@@ -1,10 +1,18 @@
 {
  "suite": "generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows",
- "passed": 180051,
- "total": 180051,
+ "passed": 200051,
+ "total": 200051,
  "date": "2026-12-25",
- "port_commit": "2c1852081",
+ "port_commit": "7e2fcdcd1",
  "sections": {
+  "Rust crate, a version changed": {
+   "passed": 12000,
+   "total": 12000
+  },
+  "Rust crate, equal requirements": {
+   "passed": 8000,
+   "total": 8000
+  },
   "Rust crate, matching": {
    "passed": 60000,
    "total": 60000
@@ -21,9 +29,21 @@
    "passed": 40021,
    "total": 40021
   },
+  "python-semver, finalize_version": {
+   "passed": 3315,
+   "total": 3315
+  },
+  "python-semver, is_compatible": {
+   "passed": 6197,
+   "total": 6197
+  },
   "python-semver, precedence": {
    "passed": 28536,
    "total": 28536
+  },
+  "python-semver, replace": {
+   "passed": 5633,
+   "total": 5633
   },
   "python-semver, versions": {
    "passed": 39300,

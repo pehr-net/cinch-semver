@@ -1,6 +1,6 @@
 {
- "date": "2026-12-25T10:34:25-0600",
- "port_commit": "2c1852081",
+ "date": "2026-12-25T11:53:57-0600",
+ "port_commit": "7e2fcdcd1-dirty",
  "machine": "cinchb",
  "opt": 2,
  "compiler": {
@@ -32,15 +32,16 @@
    "outcome": "proved",
    "reasons": [],
    "files": {
-    "main.cinch": "0b33e073e89052228d246547c921167dc380a3b7",
+    "main.cinch": "ddaf438bec883d3d9abe25d508118f92f50f2ffa",
     "proofs/false/effects-ambient/clock-read.cinch": "209167fc5012337fb0937461ceb5bc4fd142c0e4",
     "proofs/false/effects-ambient/clock-read/version.cinch": "0f5f2c241f3213d75eb212a0795507ad2b33cf99",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
-    "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
-    "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
+    "semver/ident.cinch": "5fdda2cc3834b9901d72eb86445a37dfbe0f601e",
+    "semver/req.cinch": "3d7ddb0334e58223e9031f7391ba44ae5f72f41a",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef",
+    "semver/version.cinch": "dd7a11c871d5efd735852f806849aa32cb1e73e2",
     "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
+    "tests/more.cinch": "b7b75f9b7721a9d8f17aab68b434d643f2494468",
     "tests/req.cinch": "d18d605c20e82c0bd8dc8eefab602f1b70e881ea",
     "tests/version.cinch": "52120edd0186dde067f81a56ed7cbc22ce51d775"
    },
@@ -63,15 +64,16 @@
    "outcome": "proved",
    "reasons": [],
    "files": {
-    "main.cinch": "0b33e073e89052228d246547c921167dc380a3b7",
+    "main.cinch": "ddaf438bec883d3d9abe25d508118f92f50f2ffa",
     "proofs/false/effects-ambient/clock-read.cinch": "209167fc5012337fb0937461ceb5bc4fd142c0e4",
     "proofs/false/effects-ambient/clock-read/version.cinch": "0f5f2c241f3213d75eb212a0795507ad2b33cf99",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
-    "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
-    "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
+    "semver/ident.cinch": "5fdda2cc3834b9901d72eb86445a37dfbe0f601e",
+    "semver/req.cinch": "3d7ddb0334e58223e9031f7391ba44ae5f72f41a",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef",
+    "semver/version.cinch": "dd7a11c871d5efd735852f806849aa32cb1e73e2",
     "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
+    "tests/more.cinch": "b7b75f9b7721a9d8f17aab68b434d643f2494468",
     "tests/req.cinch": "d18d605c20e82c0bd8dc8eefab602f1b70e881ea",
     "tests/version.cinch": "52120edd0186dde067f81a56ed7cbc22ce51d775"
    },
@@ -94,15 +96,16 @@
    "outcome": "proved",
    "reasons": [],
    "files": {
-    "main.cinch": "0b33e073e89052228d246547c921167dc380a3b7",
+    "main.cinch": "ddaf438bec883d3d9abe25d508118f92f50f2ffa",
     "proofs/false/effects-foreign/libc-uses.cinch": "48aeef0a0a1acc3b6bb305269beec6086083c081",
     "proofs/false/effects-foreign/libc-uses/version.cinch": "71681862cf8047e308052a78f4fdb872ff1248ae",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
-    "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
-    "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
+    "semver/ident.cinch": "5fdda2cc3834b9901d72eb86445a37dfbe0f601e",
+    "semver/req.cinch": "3d7ddb0334e58223e9031f7391ba44ae5f72f41a",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef",
+    "semver/version.cinch": "dd7a11c871d5efd735852f806849aa32cb1e73e2",
     "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
+    "tests/more.cinch": "b7b75f9b7721a9d8f17aab68b434d643f2494468",
     "tests/req.cinch": "d18d605c20e82c0bd8dc8eefab602f1b70e881ea",
     "tests/version.cinch": "52120edd0186dde067f81a56ed7cbc22ce51d775"
    },
@@ -121,10 +124,10 @@
     "proofs/false/parser-bounds/copy-range.cinch": "ef4a80785b8c74760b67cd6bc6f9ee32f1a5816b",
     "proofs/false/parser-bounds/one-past.cinch": "d3b0e2b079bd48b6ab8cdbc3bd4a478f0532a8db",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
-    "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
-    "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
+    "semver/ident.cinch": "5fdda2cc3834b9901d72eb86445a37dfbe0f601e",
+    "semver/req.cinch": "3d7ddb0334e58223e9031f7391ba44ae5f72f41a",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef"
+    "semver/version.cinch": "dd7a11c871d5efd735852f806849aa32cb1e73e2"
    },
    "false": {
     "proofs/false/parser-bounds/byte-read.cinch": "refused",
@@ -142,10 +145,10 @@
     "proofs/check/library.cinch": "6d89f758ecc94c08b1db1b64e1f84640693e0a7f",
     "proofs/false/parser-no-fault/negative-length.cinch": "85c84c4a9290d1fc8affb2104af184db9346e9bc",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
-    "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
-    "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
+    "semver/ident.cinch": "5fdda2cc3834b9901d72eb86445a37dfbe0f601e",
+    "semver/req.cinch": "3d7ddb0334e58223e9031f7391ba44ae5f72f41a",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef"
+    "semver/version.cinch": "dd7a11c871d5efd735852f806849aa32cb1e73e2"
    },
    "false": {
     "proofs/false/parser-no-fault/negative-length.cinch": "refused"
@@ -160,14 +163,14 @@
    "files": {
     "proofs/check/library.cinch": "6d89f758ecc94c08b1db1b64e1f84640693e0a7f",
     "proofs/false/parser-terminates/comparators-uncounted.cinch": "5bb46cedfc471fffa3e61c73a2cb9b9e7d1be44e",
-    "proofs/false/parser-terminates/digits-in-place.cinch": "da74fbb09527333d7a75d7632fec55300324701c",
+    "proofs/false/parser-terminates/digits-in-place.cinch": "b8b53534c3a61a0a3ac237243b8a0b2bb9d40f61",
     "proofs/false/parser-terminates/dot-not-passed.cinch": "a109f279d7eedded7b273cccd4da92608abf3b98",
     "proofs/false/parser-terminates/number-not-passed.cinch": "f8d628218c5d04d5f22d4a6c5ad6d5af24d6e2ad",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
-    "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
-    "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
+    "semver/ident.cinch": "5fdda2cc3834b9901d72eb86445a37dfbe0f601e",
+    "semver/req.cinch": "3d7ddb0334e58223e9031f7391ba44ae5f72f41a",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef"
+    "semver/version.cinch": "dd7a11c871d5efd735852f806849aa32cb1e73e2"
    },
    "false": {
     "proofs/false/parser-terminates/comparators-uncounted.cinch": "refused",
