@@ -132,3 +132,25 @@ call the library from Rust and Python as an installed crate and wheel would.
 
 Apache-2.0 ([LICENSE](LICENSE)). The library is a translated, modified work derived from the Rust
 crate, taken under Apache-2.0; [NOTICE](NOTICE) says what is whose.
+
+## Feature coverage
+
+<!-- coverage:begin -->
+Counted by function, against the Rust crate semver 1.0.28, and python-semver 3.2.2 where it has more: 40 public functions, of which 33 are planned here.
+
+| | of all functions | of the planned ones |
+|---|---|---|
+| Code | 55% (22 of 40) | 66% (22 of 33) |
+| Tests | 37% (15 of 40) | 45% (15 of 33) |
+| Proved safe | 55% (22 of 40) | 66% (22 of 33) |
+| Proved right | 0% (0 of 40) | 0% (0 of 33) |
+
+Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. Computed from the committed list and results, never typed in.
+
+**Not written yet:** `Version: Hash`, `Version: Serialize and Deserialize`, `VersionReq: Hash`, `VersionReq: Serialize and Deserialize`, `Comparator: Hash`, `Comparator: Serialize and Deserialize`, `python-semver: finalize_version`, `python-semver: replace`, `python-semver: match`, `python-semver: is_compatible`, `python-semver: to_tuple, to_dict and indexing`.
+
+**Left out on purpose:**
+
+- `python-semver: bump_major`, `python-semver: bump_minor`, `python-semver: bump_patch`, `python-semver: bump_prerelease`, `python-semver: bump_build`, `python-semver: next_version`: raises a version, which the Rust crate doesn't do
+- `python-semver: parse with minor and patch optional`: neither the specification nor the crate reads a version without all three numbers
+<!-- coverage:end -->
