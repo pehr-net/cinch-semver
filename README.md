@@ -153,3 +153,30 @@ call the library from Rust and Python as an installed crate and wheel would.
 
 Apache-2.0 ([LICENSE](LICENSE)). The library is a translated, modified work derived from the Rust
 crate, taken under Apache-2.0; [NOTICE](NOTICE) says what is whose.
+
+## Feature coverage
+
+<!-- coverage:begin -->
+Counted by function, against the Rust crate semver 1.0.28, and python-semver 3.2.2 where it has more: 49 public functions, of which 37 are planned here.
+
+| | of all functions | of the planned ones |
+|---|---|---|
+| Code | 51% (25 of 49) | 67% (25 of 37) |
+| Tests | 32% (16 of 49) | 43% (16 of 37) |
+| Proved safe | 38% (19 of 49) | 51% (19 of 37) |
+| Proved right | 0% (0 of 49) | 0% (0 of 37) |
+
+Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. A type or a constant has nothing to prove, and is not ticked. Computed from the committed list and results, never typed in.
+
+**Not written yet:** `Version: Hash`, `Version: Serialize and Deserialize`, `VersionReq: equality`, `VersionReq: Hash`, `VersionReq: Serialize and Deserialize`, `Comparator and Op: equality`, `Comparator and Op: Hash`, `Comparator: Serialize and Deserialize`, `Prerelease and BuildMetadata: Hash`, `python-semver: finalize_version`, `python-semver: replace`, `python-semver: is_compatible`.
+
+**Left out on purpose:**
+
+- `Debug text of every type`: text for Rust's own debugging, and the same facts as Display
+- `python-semver: bump_major`, `python-semver: bump_minor`, `python-semver: bump_patch`, `python-semver: bump_prerelease`, `python-semver: bump_build`, `python-semver: next_version`: raises a version, which the Rust crate doesn't do
+- `python-semver: match`: one comparison by precedence, which compare-precedence answers; requirements here are Cargo's
+- `python-semver: to_tuple, to_dict, indexing and iteration`: the version's fields, in Python's own containers
+- `python-semver: parse with minor and patch optional`: neither the specification nor the crate reads a version without all three numbers
+- `python-semver: max_ver, min_ver and the other functions outside its class`: deprecated there, each for a method of the class or for max, min and str
+- `python-semver: its command, pysemver`: a program, not a function
+<!-- coverage:end -->
