@@ -88,6 +88,11 @@ Run on 2026-12-25 with no differences (conformance/verdict.txt). 721 of the vers
 clock (compare.cinch). The crate's loops are Rust, one call a case; python-semver is called once for each version,
 so its times include that call.
 
+What each checks of its input was read in its source (bench/checks.json). cinch-semver and the Rust crate check the
+same things: zeros in front, numbers past 64 bits, the characters allowed, empty identifiers. python-semver differs
+both ways: its numbers have no limit of their own, and it refuses a text of more than 255 characters, which the other
+two read. Comparing two versions already read checks nothing in any of them.
+
 Reading a version and reading a requirement are each one loop since the run before this one, on the same day and
 machine. `parse` went from 0.419 ms to 0.310, and `match/text`, which reads requirements, from 0.731 to 0.614; the
 crate's own times moved by about 3% at most.

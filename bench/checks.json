@@ -1,0 +1,32 @@
+{
+ "parse": {
+  "cinch-semver": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "numbers fit 64 bits"],
+   "read": "semver/version.cinch and semver/ident.cinch at 180218e"},
+  "semver-rs": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "numbers fit 64 bits"],
+   "read": "semver 1.0.28, src/parse.rs, Version::from_str"},
+  "python-semver": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "the text's length limit"],
+   "read": "python-semver 3.2.2, src/semver/version.py, Version.parse and __init__; its numbers have no limit of their own"}
+ },
+ "compare": {
+  "cinch-semver": {"checks": [],
+   "read": "semver/version.cinch and semver/ident.cinch at 180218e"},
+  "semver-rs": {"checks": [],
+   "read": "semver 1.0.28, src/lib.rs and src/impls.rs"},
+  "python-semver": {"checks": [],
+   "read": "python-semver 3.2.2, src/semver/version.py, compare"}
+ },
+ "match/text": {
+  "cinch-semver": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "numbers fit 64 bits", "the operator", "how many comparators there are"],
+   "read": "semver/req.cinch at 180218e"},
+  "semver-rs": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "numbers fit 64 bits", "the operator", "how many comparators there are"],
+   "read": "semver 1.0.28, src/parse.rs, VersionReq::from_str"},
+  "python-semver": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "the text's length limit", "the operator"],
+   "read": "python-semver 3.2.2, src/semver/version.py, match, which takes one comparator"}
+ },
+ "match/once": {
+  "cinch-semver": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "numbers fit 64 bits", "the operator", "how many comparators there are"],
+   "read": "semver/req.cinch at 180218e"},
+  "semver-rs": {"checks": ["leading zeros", "the characters allowed", "empty identifiers", "numbers fit 64 bits", "the operator", "how many comparators there are"],
+   "read": "semver 1.0.28, src/parse.rs, VersionReq::from_str, once a call"}
+ }
+}

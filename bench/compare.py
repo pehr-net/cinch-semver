@@ -32,6 +32,7 @@ WARMUP = 1
 # portbench/README.md, "Integrity").
 LAUNCHES = 10
 # The cases that read text; each library refuses text that is no version, so all read it verified.
+# What each checks is in bench/checks.json, which record.py copies into the record.
 INPUTS = {case: {name: "verified" for name in (OURS, "semver-rs", "python-semver")} for case in ("parse", "match/text")}
 
 
