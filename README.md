@@ -73,11 +73,8 @@ Run on 2026-12-25 with no differences (conformance/verdict.txt). 721 of the vers
 
 ## Speed
 
-`run.py compare` times this library, the Rust crate and python-semver on the same versions and
-requirements, in one process and on one clock (compare.cinch). It has not run yet.
-
-<!-- portbench:begin -->
-<!-- portbench:end -->
+No speed has been measured for publication yet. `run.py compare` times this library, the Rust crate and
+python-semver on the same versions and requirements, in one process and on one clock (compare.cinch).
 
 ## Friction met
 
