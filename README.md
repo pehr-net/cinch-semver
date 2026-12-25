@@ -16,7 +16,8 @@ As of 2026-12-25 the library compiles with the pinned Cinch and its 15 tests by 
 to 180,051 questions agree with every judge that can speak to them** (Conformance, below). Version requirements
 have only the crate as judge, which is also what this port follows. Its claims
 are proved (below), for the compiler and options proofs/result.json names. The functions for Rust and
-Python are written and have never run.
+Python are built as a crate and a wheel and installed offline: 32 cases give the same right answers from both,
+with no memory leaked (conformance/routes/result.json), on x86-64 Linux only. Neither package is published.
 
 ## Scope
 
