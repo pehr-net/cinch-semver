@@ -35,6 +35,12 @@ million bytes that succeeds, its answer checked with the Rust crate. Neither pac
 `semver/version` and `semver/req` are what a program imports; `semver/ident` holds the identifiers
 after `-` and `+`, `semver/error` the reasons for a refusal, `semver/scan` the byte reads under them.
 
+**From Rust and Python** (`cinch-semver.cinch`): `check_version`, `check_req`, `compare_precedence`, `compare`,
+`matches`, `canonical_req`, `explain_version` and `explain_req`, described in [docs/package-readme.md](docs/package-readme.md).
+Each takes text and reads it again at every call. A user of the Rust crate or of python-semver will miss a version as
+an object: its major, minor and patch numbers and its pre-release cannot be asked for, a version or requirement cannot
+be read once and used many times, and none can be built from numbers or raised.
+
 ## What is proved, and what is tested
 
 port.json's `proofs` states each claim, and `proofs/result.json` what the prover answered.
@@ -76,6 +82,9 @@ Run on 2026-12-25 with no differences (conformance/verdict.txt). 721 of the vers
 
 No speed has been measured for publication yet. `run.py compare` times this library, the Rust crate and
 python-semver on the same versions and requirements, in one process and on one clock (compare.cinch).
+
+<!-- portbench:begin -->
+<!-- portbench:end -->
 
 Planned: reading a version without a box for each of its numbers. By instruction count, more than
 half of `version/parse` goes to allocating and freeing small results: `number` returns each of the
