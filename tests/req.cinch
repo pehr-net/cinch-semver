@@ -1,0 +1,183 @@
+-- | The Rust crate's own requirement tests, every case of them.
+--
+-- Upstream (upstream.json): dtolnay/semver 1.0.28 at 7625c7aa3, tests/test_version_req.rs.
+-- Left out: hashing, which this library does not offer.
+
+import data/core (Cons, Err, List, Nil, Ok, Option, Some)
+import data/list as list
+import data/string (String)
+import data/string as string
+import semver/error (error-text)
+import semver/req (Req, comparator-text, matches, parse-comparator, to-text)
+import semver/req as req
+import semver/version as version
+import tests/check (Outcome, expect-text, expect-true, outcome)
+
+export req-tests
+
+-- | The requirement's text, or the error's.
+shown: String -> String
+shown s = case req/parse-text s of
+  Err e -> error-text e
+  Ok r -> to-text r
+
+shown-cases: List (String, String) -> List (Option String)
+shown-cases cs = case cs of
+  Nil -> Nil
+  Cons (s, want) rest -> Cons (expect-text s (shown s) want) (shown-cases rest)
+
+comparator-cases: List (String, String) -> List (Option String)
+comparator-cases cs = case cs of
+  Nil -> Nil
+  Cons (s, want) rest -> Cons (expect-text s (comparator-shown s) want) (comparator-cases rest)
+
+comparator-shown: String -> String
+comparator-shown s = case parse-comparator (string/to-bytes s) of
+  Err e -> error-text e
+  Ok c -> comparator-text c
+
+-- | "yes", "no", or the error's text.
+answer: String -> String -> String
+answer r v = case req/parse-text r of
+  Err e -> error-text e
+  Ok x -> case version/parse-text v of
+    Err e -> error-text e
+    Ok y -> if matches x y then "yes" else "no"
+
+-- | A requirement, the versions it takes and those it does not.
+match-cases: List (String, List String, List String) -> List (Option String)
+match-cases cs = case cs of
+  Nil -> Nil
+  Cons (r, takes, leaves) rest ->
+    list/append (each r "yes" takes) (list/append (each r "no" leaves) (match-cases rest))
+
+each: String -> String -> List String -> List (Option String)
+each r want vs = case vs of
+  Nil -> Nil
+  Cons v rest -> Cons (expect-text (string/concat-all [r, " on ", v]) (answer r v) want) (each r want rest)
+
+-- | Every operator before each of these texts parses.
+operator-cases: List String -> List (Option String)
+operator-cases ops = case ops of
+  Nil -> Nil
+  Cons o rest -> list/append (parses o [
+    "1.2.3-1a", "1.2.3+1a", "1.2.3-01a", "1.2.3+01", "1.2.3-1+1", "1.2.3-1-1+1-1-1", "1.2.3-1a+1a",
+    "1.2.3-1a-1a+1a-1a-1a" ]) (operator-cases rest)
+
+parses: String -> List String -> List (Option String)
+parses o vs = case vs of
+  Nil -> Nil
+  Cons v rest ->
+    let s = string/concat-all [o, " ", v] in
+    Cons (expect-true s (accepted s)) (parses o rest)
+
+accepted: String -> Bool
+accepted s = case req/parse-text s of
+  Err _ -> False
+  Ok _ -> True
+
+req-tests: Unit -> List Outcome
+req-tests _ = [
+  outcome "requirement errors" (shown-cases [
+    ("> 0.1.0,", "unexpected end of input while parsing major version number"),
+    ("> 0.3.0, ,", "unexpected character ',' while parsing major version number"),
+    ("1.2.3 - 2.3.4", "expected comma after patch version number, found '-'"),
+    (">1, >2, >3, >4, >5, >6, >7, >8, >9, >10, >11, >12, >13, >14, >15, >16, >17, >18, >19, >20, >21, >22, >23, >24, >25, >26, >27, >28, >29, >30, >31, >32, >33", "excessive number of version comparators"),
+    ("> 0.0.9 <= 2.5.3", "expected comma after patch version number, found '<'"),
+    ("", "unexpected end of input while parsing major version number"),
+    ("=1.2.3 || =2.3.4", "expected comma after patch version number, found '|'"),
+    ("1.1 || =1.2.3", "expected comma after minor version number, found '|'"),
+    ("6.* || 8.* || >= 10.*", "expected comma after minor version number, found '|'"),
+    ("\0", "unexpected character '\\0' while parsing major version number"),
+    (">= >= 0.0.2", "unexpected character '>' while parsing major version number"),
+    (">== 0.0.2", "unexpected character '=' while parsing major version number"),
+    ("a.0.0", "unexpected character 'a' while parsing major version number"),
+    ("1.0.0-", "empty identifier segment in pre-release identifier"),
+    (">=", "unexpected end of input while parsing major version number"),
+    ("*.1", "unexpected character after wildcard in version req"),
+    ("1.*.1", "unexpected character after wildcard in version req"),
+    (">=1.*.1", "unexpected character after wildcard in version req"),
+    ("*, 0.20.0-any", "wildcard req (*) must be the only comparator in the version req"),
+    ("0.20.0-any, *", "wildcard req (*) must be the only comparator in the version req"),
+    ("0.20.0-any, *, 1.0", "wildcard req (*) must be the only comparator in the version req")
+  ]),
+  outcome "requirement text" (shown-cases [
+    ("1.0.0", "^1.0.0"),
+    ("=1.0.0", "=1.0.0"),
+    ("=0.9.0", "=0.9.0"),
+    ("=0.0.2", "=0.0.2"),
+    ("=0.1.0-beta2.a", "=0.1.0-beta2.a"),
+    ("=0.1.0+meta", "=0.1.0"),
+    (">= 1.0.0", ">=1.0.0"),
+    (">= 2.1.0-alpha2", ">=2.1.0-alpha2"),
+    ("< 1.0.0", "<1.0.0"),
+    ("> 0.0.9, <= 2.5.3", ">0.0.9, <=2.5.3"),
+    ("0.3.0, 0.4.0", "^0.3.0, ^0.4.0"),
+    ("<= 0.2.0, >= 0.5.0", "<=0.2.0, >=0.5.0"),
+    ("0.1.0, 0.1.4, 0.1.6", "^0.1.0, ^0.1.4, ^0.1.6"),
+    (">=0.5.1-alpha3, <0.6", ">=0.5.1-alpha3, <0.6"),
+    ("0.*.*", "0.*"),
+    ("0.0.*", "0.0.*"),
+    ("x", "*"),
+    ("X", "*"),
+    ("1.x", "1.*"),
+    ("1.X", "1.*"),
+    ("1.*.*", "1.*"),
+    ("1.2.x", "1.2.*"),
+    ("1.2.X", "1.2.*"),
+    ("^1", "^1"),
+    ("^2", "^2")
+  ]),
+  outcome "requirements match" (match-cases [
+    ("1.0.0", ["1.0.0", "1.1.0", "1.0.1"], ["0.9.9", "0.10.0", "0.1.0", "1.0.0-pre", "1.0.1-pre"]),
+    ("=1.0.0", ["1.0.0"], ["1.0.1", "0.9.9", "0.10.0", "0.1.0", "1.0.0-pre"]),
+    ("=0.9.0", ["0.9.0"], ["0.9.1", "1.9.0", "0.0.9", "0.9.0-pre"]),
+    ("=0.0.2", ["0.0.2"], ["0.0.1", "0.0.3", "0.0.2-pre"]),
+    ("=0.1.0-beta2.a", ["0.1.0-beta2.a"], ["0.9.1", "0.1.0", "0.1.1-beta2.a", "0.1.0-beta2"]),
+    ("=0.1.0+meta", ["0.1.0", "0.1.0+meta", "0.1.0+any"], []),
+    (">= 1.0.0", ["1.0.0", "2.0.0"], ["0.1.0", "0.0.1", "1.0.0-pre", "2.0.0-pre"]),
+    (">= 2.1.0-alpha2", ["2.1.0-alpha2", "2.1.0-alpha3", "2.1.0", "3.0.0"], ["2.0.0", "2.1.0-alpha1", "2.0.0-alpha2", "3.0.0-alpha2"]),
+    ("< 1.0.0", ["0.1.0", "0.0.1"], ["1.0.0", "1.0.0-beta", "1.0.1", "0.9.9-alpha"]),
+    ("<= 2.1.0-alpha2", ["2.1.0-alpha2", "2.1.0-alpha1", "2.0.0", "1.0.0"], ["2.1.0", "2.2.0-alpha1", "2.0.0-alpha2", "1.0.0-alpha2"]),
+    (">1.0.0-alpha, <1.0.0", ["1.0.0-beta"], []),
+    (">1.0.0-alpha, <1.0", [], ["1.0.0-beta"]),
+    (">1.0.0-alpha, <1", [], ["1.0.0-beta"]),
+    ("> 0.0.9, <= 2.5.3", ["0.0.10", "1.0.0", "2.5.3"], ["0.0.8", "2.5.4"]),
+    ("0.3.0, 0.4.0", [], ["0.0.8", "0.3.0", "0.4.0"]),
+    ("<= 0.2.0, >= 0.5.0", [], ["0.0.8", "0.3.0", "0.5.1"]),
+    ("0.1.0, 0.1.4, 0.1.6", ["0.1.6", "0.1.9"], ["0.1.0", "0.1.4", "0.2.0"]),
+    (">=0.5.1-alpha3, <0.6", ["0.5.1-alpha3", "0.5.1-alpha4", "0.5.1-beta", "0.5.1", "0.5.5"], ["0.5.1-alpha1", "0.5.2-alpha3", "0.5.5-pre", "0.5.0-pre", "0.6.0", "0.6.0-pre"]),
+    ("~1", ["1.0.0", "1.0.1", "1.1.1"], ["0.9.1", "2.9.0", "0.0.9"]),
+    ("~1.2", ["1.2.0", "1.2.1"], ["1.1.1", "1.3.0", "0.0.9"]),
+    ("~1.2.2", ["1.2.2", "1.2.4"], ["1.2.1", "1.9.0", "1.0.9", "2.0.1", "0.1.3"]),
+    ("~1.2.3-beta.2", ["1.2.3", "1.2.4", "1.2.3-beta.2", "1.2.3-beta.4"], ["1.3.3", "1.1.4", "1.2.3-beta.1", "1.2.4-beta.2"]),
+    ("^1", ["1.1.2", "1.1.0", "1.2.1", "1.0.1"], ["0.9.1", "2.9.0", "0.1.4", "1.0.0-beta1", "0.1.0-alpha", "1.0.1-pre"]),
+    ("^1.1", ["1.1.2", "1.1.0", "1.2.1"], ["0.9.1", "2.9.0", "1.0.1", "0.1.4"]),
+    ("^1.1.2", ["1.1.2", "1.1.4", "1.2.1"], ["0.9.1", "2.9.0", "1.1.1", "0.0.1", "1.1.2-alpha1", "1.1.3-alpha1", "2.9.0-alpha1"]),
+    ("^0.1.2", ["0.1.2", "0.1.4"], ["0.9.1", "2.9.0", "1.1.1", "0.0.1", "0.1.2-beta", "0.1.3-alpha", "0.2.0-pre"]),
+    ("^0.5.1-alpha3", ["0.5.1-alpha3", "0.5.1-alpha4", "0.5.1-beta", "0.5.1", "0.5.5"], ["0.5.1-alpha1", "0.5.2-alpha3", "0.5.5-pre", "0.5.0-pre", "0.6.0"]),
+    ("^0.0.2", ["0.0.2"], ["0.9.1", "2.9.0", "1.1.1", "0.0.1", "0.1.4"]),
+    ("^0.0", ["0.0.2", "0.0.0"], ["0.9.1", "2.9.0", "1.1.1", "0.1.4"]),
+    ("^0", ["0.9.1", "0.0.2", "0.0.0"], ["2.9.0", "1.1.1"]),
+    ("^1.4.2-beta.5", ["1.4.2", "1.4.3", "1.4.2-beta.5", "1.4.2-beta.6", "1.4.2-c"], ["0.9.9", "2.0.0", "1.4.2-alpha", "1.4.2-beta.4", "1.4.3-beta.5"]),
+    ("*", ["0.9.1", "2.9.0", "0.0.9", "1.0.1", "1.1.1"], ["1.0.0-pre"]),
+    ("1.*", ["1.2.0", "1.2.1", "1.1.1", "1.3.0"], ["0.0.9", "1.2.0-pre"]),
+    ("1.2.*", ["1.2.0", "1.2.2", "1.2.4"], ["1.9.0", "1.0.9", "2.0.1", "0.1.3", "1.2.2-pre"]),
+    ("*", ["0.0.1", "0.1.0", "1.0.0"], []),
+    ("=2.1.1-really.0", ["2.1.1-really.0"], []),
+    ("0.*.*", ["0.5.0"], [])
+  ]),
+  outcome "one comparator" (comparator-cases [
+    ("1.2.3-alpha", "^1.2.3-alpha"),
+    ("2.X", "2.*"),
+    ("2", "^2"),
+    ("2.x.x", "2.*"),
+    ("1.2.3-01", "invalid leading zero in pre-release identifier"),
+    ("1.2.3+4.", "empty identifier segment in build metadata"),
+    (">", "unexpected end of input while parsing major version number"),
+    ("1.", "unexpected end of input while parsing minor version number"),
+    ("1.*.", "unexpected character after wildcard in version req"),
+    ("1.2.3+4ÿ", "unexpected character 'ÿ' after build metadata")
+  ]),
+  outcome "identifiers that start with a digit" (operator-cases ["=", ">", ">=", "<", "<=", "~", "^"])
+]

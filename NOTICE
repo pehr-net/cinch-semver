@@ -1,0 +1,19 @@
+cinch-semver
+Copyright 2026 Pehr Anderson
+
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+A port of the Rust crate semver (dtolnay/semver 1.0.28, MIT OR Apache-2.0, by David Tolnay,
+taken here under Apache-2.0) to Cinch, written in deference to its author. The library and its
+tests are a modified, translated work derived from that crate.
+
+Semantic Versioning 2.0.0 (semver/semver), the specification this library reads versions by, was
+written by Tom Preston-Werner and is licensed under CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/). It is not copied here.
+
+Fetched to judge this library, and never copied into it: python-semver/python-semver 3.2.2
+(BSD-3-Clause, Copyright (c) 2013, Konstantine Rybnikov) and npm/node-semver 7.8.6's test
+fixtures (ISC, Copyright (c) Isaac Z. Schlueter and Contributors).
+
+Not affiliated with or endorsed by David Tolnay, the Semantic Versioning project, the Rust or
+Cargo teams, npm, python-semver or the Cinch project.

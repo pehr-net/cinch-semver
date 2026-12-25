@@ -1,0 +1,28 @@
+{
+ "upstreams": {
+  "semver": {
+   "since": "7625c7aa3f0e8ba21e099d1765bcebcb72aa8816",
+   "pin_checked": "7625c7aa3f0e8ba21e099d1765bcebcb72aa8816",
+   "commits": [],
+   "at_pin": []
+  },
+  "specification": {
+   "since": "f99d5485190a47c0863949e7da810a5553e0ed4d",
+   "pin_checked": "f99d5485190a47c0863949e7da810a5553e0ed4d",
+   "commits": [],
+   "at_pin": []
+  },
+  "python-semver": {
+   "since": "75decc013a8aeeafef3bb0083aa692faef867845",
+   "pin_checked": "75decc013a8aeeafef3bb0083aa692faef867845",
+   "commits": [],
+   "at_pin": []
+  },
+  "node-semver": {
+   "since": "b37b033b585ad5e575afeccadb426ea41bc6cea4",
+   "pin_checked": "b37b033b585ad5e575afeccadb426ea41bc6cea4",
+   "commits": [],
+   "at_pin": []
+  }
+ }
+}

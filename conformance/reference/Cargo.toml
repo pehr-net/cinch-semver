@@ -1,0 +1,12 @@
+# The Rust crate's answers to the corpus (conformance/judge.py), for this library to be judged by.
+[package]
+name = "reference"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# MIT OR Apache-2.0; the release upstream.json pins.
+semver = "=1.0.28"

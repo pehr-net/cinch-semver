@@ -1,0 +1,93 @@
+-- | Why a version, an identifier or a requirement was refused. The variants and the messages are
+-- the Rust crate's (`ErrorKind` and its `Display`), so a report from either reads the same.
+--
+-- Upstream (upstream.json): dtolnay/semver 1.0.28 at 7625c7aa3, src/error.rs.
+
+import data/bytes as bytes
+import data/machine (bit-and-i64, wrapping-shr-i64)
+import data/nat as nat
+import data/string (String)
+import data/string as string
+import semver/scan (byte-at)
+
+export Error (..), Position (..), error-text
+
+-- | The part of the text being read when the fault was found.
+data Position
+  | Major
+  | Minor
+  | Patch
+  | Pre
+  | Build
+
+-- | A `String` here is the one character found.
+data Error
+  | Empty
+  | UnexpectedEnd Position
+  | UnexpectedChar Position String
+  | UnexpectedCharAfter Position String
+  | ExpectedCommaFound Position String
+  | LeadingZero Position
+  | Overflow Position
+  | EmptySegment Position
+  | IllegalCharacter Position
+  | WildcardNotTheOnlyComparator String
+  | UnexpectedAfterWildcard
+  | ExcessiveComparators
+
+position-text: Position -> String
+position-text p = case p of
+  Major -> "major version number"
+  Minor -> "minor version number"
+  Patch -> "patch version number"
+  Pre -> "pre-release identifier"
+  Build -> "build metadata"
+
+-- | The message the Rust crate prints.
+error-text: Error -> String
+error-text e = case e of
+  Empty -> "empty string, expected a semver version"
+  UnexpectedEnd p -> string/concat "unexpected end of input while parsing " (position-text p)
+  UnexpectedChar p c -> string/concat-all ["unexpected character ", quoted c, " while parsing ", position-text p]
+  UnexpectedCharAfter p c -> string/concat-all ["unexpected character ", quoted c, " after ", position-text p]
+  ExpectedCommaFound p c -> string/concat-all ["expected comma after ", position-text p, ", found ", quoted c]
+  LeadingZero p -> string/concat "invalid leading zero in " (position-text p)
+  Overflow p -> string/concat-all ["value of ", position-text p, " exceeds u64::MAX"]
+  EmptySegment p -> string/concat "empty identifier segment in " (position-text p)
+  IllegalCharacter p -> string/concat "unexpected character in " (position-text p)
+  WildcardNotTheOnlyComparator c -> string/concat-all ["wildcard req (", c, ") must be the only comparator in the version req"]
+  UnexpectedAfterWildcard -> "unexpected character after wildcard in version req"
+  ExcessiveComparators -> "excessive number of version comparators"
+
+-- | `c` between single quotes, a control character or a quote escaped as Rust's `{:?}` does. Rust
+-- also escapes the characters beyond U+009F that do not print; here they are written as they are.
+quoted: String -> String
+quoted c = string/concat-all ["'", escaped c, "'"]
+
+escaped: String -> String
+escaped c =
+  let b = string/to-bytes c in
+  let x = byte-at b 0 in
+  if bytes/len-i64 b == 1 then
+      if x == 0 then "\\0"
+        else if x == 9 then "\\t"
+        else if x == 10 then "\\n"
+        else if x == 13 then "\\r"
+        else if x == 39 then "\\'"
+        else if x == 92 then "\\\\"
+        else if x < 32 || x == 127 then hex-escape x
+        else c
+    else if x == 194 && byte-at b 1 < 160 then hex-escape (byte-at b 1)
+    else c
+
+-- | `\u{..}` for a value below 256, without a leading zero.
+hex-escape: I64 -> String
+hex-escape x = string/concat-all ["\\u{", if x < 16 then hex-digit x else string/concat (hex-digit (wrapping-shr-i64 x 4)) (hex-digit (bit-and-i64 x 15)), "}"]
+
+hex-digit: I64 -> String
+hex-digit d =
+  let i = digit-index d in
+  string/slice "0123456789abcdef" i (i + 1)
+
+digit-index: I64 -> Nat
+digit-index d = if 0 <= d && d < 16 then nat/from-i64 d else 0

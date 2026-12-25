@@ -1,0 +1,10 @@
+-- | A false foreign list: a compare-precedence that calls the C library from a prim.
+-- The effects keys are read from libc-uses/version.cinch.
+import data/core (Err, Ok)
+import proofs/false/effects-foreign/libc-uses/version as changed
+import semver/version (parse-text)
+
+main: [IO] Int
+main = case parse-text "1.2.3" of
+  Err _ -> 1
+  Ok v -> if changed/compare-precedence v v == 0 then 0 else 1

@@ -1,0 +1,10 @@
+-- | False purity: a compare-precedence that reads the clock, its type unchanged.
+-- The effects keys are read from clock-read/version.cinch.
+import data/core (Err, Ok)
+import proofs/false/effects-ambient/clock-read/version as changed
+import semver/version (parse-text)
+
+main: [IO] Int
+main = case parse-text "1.2.3" of
+  Err _ -> 1
+  Ok v -> if changed/compare-precedence v v == 0 then 0 else 1

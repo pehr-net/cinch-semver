@@ -1,0 +1,20 @@
+-- | False terminates: semver/ident's `runs` going on from the dot it stopped at, not from after it.
+
+import data/bytes as bytes
+import data/core
+
+#[decreases(n - i)]
+segment-end: Bytes -> I64 -> I64 -> I64
+segment-end b n i =
+  if i < n && 0 <= i && i < bytes/len-i64 b then
+      (if u8-to-i64 (bytes/get-u8-at b i) == 46 then i else segment-end b n (wrapping-add-i64 i 1))
+    else n
+
+#[decreases(na - i)]
+runs: Bytes -> I64 -> I64 -> I64
+runs a na i =
+  let ie = segment-end a na i in
+  if i <= ie && ie < na then runs a na ie else 0
+
+main: [IO] Int
+main = if eq-i64 (runs (bytes/new 4) 4 0) 0 then 0 else 1

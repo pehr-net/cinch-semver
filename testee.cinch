@@ -1,0 +1,84 @@
+-- | Answers conformance/corpus.py's questions with this library: a file of questions in, a line
+-- of answer each out, in the words conformance/reference uses.
+
+import data/bytes as bytes
+import data/core (Cons, Err, List, Nil, None, Ok, Some)
+import data/list (reverse)
+import data/nat as nat
+import data/string (String)
+import data/string as string
+import effect/process (args)
+import portlib/file (slurp)
+import semver/error (error-text)
+import semver/req as req
+import semver/scan (byte-at)
+import semver/version as version
+
+sign: I64 -> String
+sign o = if o < 0 then "<" else if o == 0 then "=" else ">"
+
+piece: Bytes -> I64 -> I64 -> String
+piece b from to =
+  if 0 <= from && from <= to then
+      case string/from-bytes-range b (nat/from-i64 from) (nat/from-i64 to) of
+        Some s -> s
+        None -> ""
+    else ""
+
+-- | The next byte `c` at or after `i`, or `n`.
+#[decreases(n - i)]
+find: Bytes -> I64 -> I64 -> I64 -> I64
+find b n c i = if i < n then (if byte-at b i == c then i else find b n c (wrapping-add-i64 i 1)) else n
+
+-- | The answer to the question from `p` to `e`: a letter, a tab, a text, and for some a second.
+answer: Bytes -> I64 -> I64 -> String
+answer b p e =
+  let kind = byte-at b p in
+  let from = wrapping-add-i64 p 2 in
+  let tab = find b e 9 from in
+  let x = piece b from tab in
+  let y = piece b (wrapping-add-i64 tab 1) e in
+  if kind == 86 then
+      (case version/parse-text x of
+        Err m -> error-text m
+        Ok v -> string/concat "ok " (version/to-text v))
+    else if kind == 82 then
+      (case req/parse-text x of
+        Err m -> error-text m
+        Ok r -> string/concat "ok " (req/to-text r))
+    else if kind == 67 then
+      (case version/parse-text x of
+        Err m -> error-text m
+        Ok v -> case version/parse-text y of
+          Err m -> error-text m
+          Ok w -> string/concat-all [sign (version/compare-precedence v w), " ", sign (version/compare v w)])
+    else if kind == 77 then
+      (case req/parse-text x of
+        Err m -> error-text m
+        Ok r -> case version/parse-text y of
+          Err m -> error-text m
+          Ok v -> if req/matches r v then "yes" else "no")
+    else "unknown question"
+
+#[decreases(n - p)]
+answers: Bytes -> I64 -> I64 -> List String -> List String
+answers b n p acc =
+  if p < n then
+      let e = find b n 10 p in
+      let next = wrapping-add-i64 e 1 in
+      let more = Cons "\n" (Cons (answer b p e) acc) in
+      if p < next then answers b n next more else more
+    else acc
+
+main: [IO] Int
+main = do
+  words <- args
+  case words of
+    Nil -> 2
+    Cons path _ -> do
+      got <- slurp path
+      case got of
+        None -> 2
+        Some b -> do
+          _ <- ioWrite (string/to-bytes (string/concat-all (reverse (answers b (bytes/len-i64 b) 0 Nil))))
+          0

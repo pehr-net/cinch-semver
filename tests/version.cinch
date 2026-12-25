@@ -1,0 +1,173 @@
+-- | The Rust crate's own version and identifier tests, every case of them.
+--
+-- Upstream (upstream.json): dtolnay/semver 1.0.28 at 7625c7aa3, tests/test_version.rs, tests/test_identifier.rs.
+-- Left out: test_align, which pads through Rust's formatter.
+
+import data/core (Cons, Err, List, Nil, Ok, Option, Some)
+import data/list as list
+import data/string (String)
+import data/string as string
+import semver/error (Build, Pre, error-text)
+import semver/ident (compare-build, compare-pre, ident-text)
+import semver/ident as ident
+import semver/version (Version, compare, compare-precedence, to-text, version-of)
+import semver/version as version
+import tests/check (Outcome, expect-text, expect-true, outcome)
+
+export version-tests
+
+-- | The version's text, or the error's.
+shown: String -> String
+shown s = case version/parse-text s of
+  Err e -> error-text e
+  Ok v -> to-text v
+
+-- | How `a` stands to `b`: "<", "=" or ">", by `f`.
+stands: (Version -> Version -> I64) -> String -> String -> String
+stands f a b = case version/parse-text a of
+  Err e -> error-text e
+  Ok x -> case version/parse-text b of
+    Err e -> error-text e
+    Ok y -> relation (f x y)
+
+relation: I64 -> String
+relation o = if o == 0 then "=" else if o < 0 then "<" else ">"
+
+shown-cases: List (String, String) -> List (Option String)
+shown-cases cs = case cs of
+  Nil -> Nil
+  Cons (s, want) rest -> Cons (expect-text s (shown s) want) (shown-cases rest)
+
+-- | Each text against the parts it is made of.
+part-cases: List (String, U64, U64, U64, String, String) -> List (Option String)
+part-cases cs = case cs of
+  Nil -> Nil
+  Cons (s, a, b, c, p, m) rest -> Cons (expect-true s (same-parts s a b c p m)) (part-cases rest)
+
+same-parts: String -> U64 -> U64 -> U64 -> String -> String -> Bool
+same-parts s a b c p m = case version/parse-text s of
+  Err _ -> False
+  Ok x -> case version-of a b c p m of
+    Err _ -> False
+    Ok y -> compare x y == 0
+
+-- | Each pair both ways round, in the total order.
+order-cases: List (String, String, String) -> List (Option String)
+order-cases cs = case cs of
+  Nil -> Nil
+  Cons (a, want, b) rest ->
+    Cons (expect-text (string/concat-all [a, " ", b]) (stands compare a b) want)
+      (Cons (expect-text (string/concat-all [b, " ", a]) (stands compare b a) (turned want)) (order-cases rest))
+
+turned: String -> String
+turned r = if eq-i64 (string/compare r "<") 0 then ">" else if eq-i64 (string/compare r ">") 0 then "<" else r
+
+-- | Each text below the next in SemVer's precedence.
+rising: List String -> List (Option String)
+rising xs = case xs of
+  Nil -> Nil
+  Cons a rest -> case rest of
+    Nil -> Nil
+    Cons b _ -> Cons (expect-text (string/concat-all [a, " ", b]) (stands compare-precedence a b) "<") (rising rest)
+
+-- | Pre-releases of 0 to 279 digits, and one of 5,600,000, come back as they were given.
+grown: Nat -> String -> List (Option String)
+grown k s = if k == 0 then [expect-true "a long pre-release" (keeps (string/repeat 20000 s))]
+  else Cons (expect-true s (keeps s)) (grown (k - 1) (string/concat s "1"))
+
+keeps: String -> Bool
+keeps s = case ident/parse (string/to-bytes s) Pre True of
+  Err _ -> False
+  Ok x -> eq-i64 (string/compare (ident-text x) s) 0 && compare-pre x x == 0
+
+pre-stands: String -> String -> String
+pre-stands a b = case ident/parse (string/to-bytes a) Pre True of
+  Err e -> error-text e
+  Ok x -> case ident/parse (string/to-bytes b) Pre True of
+    Err e -> error-text e
+    Ok y -> relation (compare-pre x y)
+
+build-stands: String -> String -> String
+build-stands a b = case ident/parse (string/to-bytes a) Build False of
+  Err e -> error-text e
+  Ok x -> case ident/parse (string/to-bytes b) Build False of
+    Err e -> error-text e
+    Ok y -> relation (compare-build x y)
+
+pre-error: String -> String
+pre-error s = case ident/parse (string/to-bytes s) Pre True of
+  Err e -> error-text e
+  Ok _ -> "accepted"
+
+version-tests: Unit -> List Outcome
+version-tests _ = [
+  outcome "version errors" (shown-cases [
+    ("", "empty string, expected a semver version"),
+    ("  ", "unexpected character ' ' while parsing major version number"),
+    ("1", "unexpected end of input while parsing major version number"),
+    ("1.2", "unexpected end of input while parsing minor version number"),
+    ("1.2.3-", "empty identifier segment in pre-release identifier"),
+    ("a.b.c", "unexpected character 'a' while parsing major version number"),
+    ("1.2.3 abc", "unexpected character ' ' after patch version number"),
+    ("1.2.3-01", "invalid leading zero in pre-release identifier"),
+    ("1.2.3++", "empty identifier segment in build metadata"),
+    ("07", "invalid leading zero in major version number"),
+    ("111111111111111111111.0.0", "value of major version number exceeds u64::MAX"),
+    ("8\0", "unexpected character '\\0' after major version number")
+  ]),
+  outcome "version parts" (part-cases [
+    ("1.2.3", 1, 2, 3, "", ""),
+    ("1.2.3-alpha1", 1, 2, 3, "alpha1", ""),
+    ("1.2.3+build5", 1, 2, 3, "", "build5"),
+    ("1.2.3+5build", 1, 2, 3, "", "5build"),
+    ("1.2.3-alpha1+build5", 1, 2, 3, "alpha1", "build5"),
+    ("1.2.3-1.alpha1.9+build5.7.3aedf", 1, 2, 3, "1.alpha1.9", "build5.7.3aedf"),
+    ("1.2.3-0a.alpha1.9+05build.7.3aedf", 1, 2, 3, "0a.alpha1.9", "05build.7.3aedf"),
+    ("0.4.0-beta.1+0851523", 0, 4, 0, "beta.1", "0851523"),
+    ("1.1.0-beta-10", 1, 1, 0, "beta-10", "")
+  ]),
+  outcome "version text" (shown-cases [
+    ("1.2.3", "1.2.3"),
+    ("1.2.3-alpha1", "1.2.3-alpha1"),
+    ("1.2.3+build.42", "1.2.3+build.42"),
+    ("1.2.3-alpha1+42", "1.2.3-alpha1+42")
+  ]),
+  outcome "version order" (order-cases [
+    ("1.2.3", "=", "1.2.3"),
+    ("1.2.3-alpha1", "=", "1.2.3-alpha1"),
+    ("1.2.3+build.42", "=", "1.2.3+build.42"),
+    ("1.2.3-alpha1+42", "=", "1.2.3-alpha1+42"),
+    ("0.0.0", "<", "0.0.1"),
+    ("0.0.0", "<", "0.1.0"),
+    ("0.0.0", "<", "1.0.0"),
+    ("1.2.3-alpha", "<", "1.2.3-beta"),
+    ("1.2.3+23", "<", "1.2.3+42"),
+    ("0.0.0", "<", "1.2.3-alpha2"),
+    ("1.0.0", "<", "1.2.3-alpha2"),
+    ("1.2.0", "<", "1.2.3-alpha2"),
+    ("1.2.3-alpha1", "<", "1.2.3"),
+    ("1.2.3-alpha1", "<", "1.2.3-alpha2"),
+    ("1.2.3-alpha2", "=", "1.2.3-alpha2")
+  ]),
+  outcome "the specification's order" (rising [
+    "1.0.0-alpha",
+    "1.0.0-alpha.1",
+    "1.0.0-alpha.beta",
+    "1.0.0-beta",
+    "1.0.0-beta.2",
+    "1.0.0-beta.11",
+    "1.0.0-rc.1",
+    "1.0.0"
+  ]),
+  outcome "identifiers keep their text" (grown 280 ""),
+  outcome "identifiers compare" [
+    expect-text "- -" (pre-stands "-" "-") "=",
+    expect-text "a aa" (pre-stands "a" "aa") "<",
+    expect-text "aa a" (pre-stands "aa" "a") ">",
+    expect-text "aaaaaaaaa a" (pre-stands "aaaaaaaaa" "a") ">",
+    expect-text "a aaaaaaaaa" (pre-stands "a" "aaaaaaaaa") "<",
+    expect-text "aaaaaaaaa bbbbbbbbb" (pre-stands "aaaaaaaaa" "bbbbbbbbb") "<",
+    expect-text "1 001" (build-stands "1" "001") "<"
+  ],
+  outcome "an identifier's error" [expect-text "1.b and a zero byte" (pre-error "1.b\0") "unexpected character in pre-release identifier"]
+]

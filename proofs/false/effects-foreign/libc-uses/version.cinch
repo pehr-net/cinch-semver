@@ -1,0 +1,15 @@
+-- | semver/version's compare-precedence through the C library's labs, named only in a `uses`
+-- clause.
+import semver/version (Version)
+import semver/version as real
+
+export compare-precedence
+
+prim c-labs: I64 -> I64
+  unsafe llvm {
+    %r = call i64 @labs(i64 %0)
+    ret i64 %r
+  } uses (labs: I64 -> I64)
+
+compare-precedence: Version -> Version -> I64
+compare-precedence x y = c-labs (real/compare-precedence x y)

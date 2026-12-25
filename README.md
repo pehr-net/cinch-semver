@@ -1,0 +1,84 @@
+# cinch-semver
+
+Semantic versions in Cinch: read one, compare two, write one back, and ask whether a version
+satisfies a requirement such as `>=1.2.3, <1.8`. It ports the Rust crate `semver` 1.0.28
+(dtolnay/semver at 7625c7aa3, MIT OR Apache-2.0), the one Cargo uses, with the crate's tests and
+its error messages. It is one of the Cinch Ports.
+
+**An independent port, owned by Pehr Anderson, in deference to the upstream authors.** It is not
+affiliated with or endorsed by David Tolnay, the Semantic Versioning project or the Cinch project.
+Where this library disagrees with the specification on a version, or with the crate on a
+requirement, the bug is ours.
+
+## Scope
+
+| Part | Whose rules | State |
+| --- | --- | --- |
+| Reading a version | Semantic Versioning 2.0.0. Each of the three numbers must fit an unsigned 64-bit integer, as in the crate; the specification sets no limit. Numbers inside a pre-release may be of any length | Written |
+| Precedence of two versions | Semantic Versioning 2.0.0, item 11 | Written |
+| A total order, build metadata included | The Rust crate's. The specification gives build metadata no place in precedence | Written |
+| Writing a version back | The specification's one spelling | Written |
+| Requirements: `=`, `>`, `>=`, `<`, `<=`, `~`, `^`, `*`, up to 32 joined by commas | **Cargo's, as the Rust crate reads them.** The specification defines no requirement syntax, and Cargo's rules are not npm's nor Python's | Written |
+| npm ranges (`1.2 - 1.4`, `a \|\| b`), `v1.2.3`, a missing minor or patch number in a version | None | Left out: neither the specification nor the crate reads them |
+| Raising a version (`bump_minor` and the like in python-semver) | None | Left out: the crate has none |
+
+`semver/version` and `semver/req` are what a program imports; `semver/ident` holds the identifiers
+after `-` and `+`, `semver/error` the reasons for a refusal, `semver/scan` the byte reads under them.
+
+## What is proved, and what is tested
+
+port.json's `proofs` states each claim, and `proofs/result.json` what the prover answered.
+
+- **Proved, by building with Stage 3:** every byte read is in bounds, no input reaches a trap,
+  and every loop ends, on any bytes whatever, valid UTF-8 or not.
+- **Checked from the source:** the library does no input or output and calls no C function.
+- **Tested, not proved:** that it accepts the right texts, orders them correctly and matches as
+  Cargo does. That is what the tests and "Conformance" below are for.
+
+## Conformance
+
+Semantic Versioning has no official test suite: we looked for one and found none, in the
+specification's repository or elsewhere. So `run.py conformance` asks this library about 180,000
+generated texts, and npm's and the specification's own examples, and holds each answer against
+whichever of these can speak to it:
+
+| Judge | Judges | Licence |
+| --- | --- | --- |
+| The specification's suggested regular expression and precedence examples | which texts are versions; which of two comes first | CC BY 3.0 |
+| node-semver 7.8.6's test fixtures, the strict ones | the same | ISC |
+| python-semver 3.2.2, written apart from the crate | the same | BSD-3-Clause |
+| The Rust crate 1.0.28 | every answer: requirements, matching, and each error message word for word | MIT OR Apache-2.0 |
+
+For requirements the crate is the only judge, since it is where Cargo's rules are written down.
+All four are fetched at upstream.json's pins and none is copied here.
+
+Not run yet.
+
+## Working here
+
+Cinch, and anything third-party, runs only on a machine set aside for it, through cinch-ports'
+driver and a runner ([cinch-ports](https://github.com/pehr-net/cinch-ports), "Runners"):
+
+```bash
+python3 ../cinch-ports/run.py --list
+```
+
+`fetch` once, then `stage3` for the tests, `conformance`, `prove` for the claims, and `exports` to
+call the library from Rust and Python as an installed crate and wheel would.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `semver/` | The library |
+| `main.cinch`, `tests/` | The crate's own tests, every case but one that pads through Rust's formatter and the hashing one |
+| `cinch-semver.cinch`, `conformance/routes/`, `package.toml`, `docs/package-readme.md` | The library as a Python wheel and a Rust crate, the calls that test both, and their page |
+| `testee.cinch`, `conformance/` | The questions, the crate's program that answers them, and the judge |
+| `proofs/` | The checks behind port.json's claims, and false versions of each, which must be refused |
+| `port.json`, `steps/`, `upstream.json`, `upstream-ledger.json` | What ships and runs, and what the port follows |
+| `scratch/` | This checkout's leavings, never committed |
+
+## Licence
+
+Apache-2.0 ([LICENSE](LICENSE)). The library is a translated, modified work derived from the Rust
+crate, taken under Apache-2.0; [NOTICE](NOTICE) says what is whose.

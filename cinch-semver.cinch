@@ -1,0 +1,94 @@
+-- | cinch-semver called from Rust and Python (cinch-ports' docs/callable.md): thin wrappers over
+-- semver/version and semver/req, through cinch-bindings' rust and python routes. Each text comes
+-- in as a byte string the caller lends, a pointer and its length.
+--
+-- - `check-version`, `check-req`: 0 for a text that reads, else the code below.
+-- - `compare-precedence`, `compare`: -1, 0 or 1, or 2 when either text is not a version. The first
+--   leaves build metadata out, as the specification does; the second is the Rust crate's order.
+-- - `matches`: 1 when the version satisfies the requirement and 0 when not, or a code below,
+--   negated: the requirement's when that does not read, else the version's.
+-- - `canonical-req`: the requirement in its one spelling, or refused with a code below.
+-- - `explain-version`, `explain-req`: why a text does not read, in the Rust crate's words; empty
+--   for one that does.
+--
+-- The codes: 1 empty text, 2 text that ends early, 3 an unexpected character, 4 a character after
+-- a part that is complete, 5 a comma missing, 6 a leading zero, 7 a number past 2^64 - 1, 8 an
+-- empty identifier, 9 a character no identifier holds, 10 a `*` beside other comparators, 11 a
+-- character after a wildcard, 12 more than 32 comparators.
+
+import data/bytes as bytes
+import data/core (Err, Ok)
+import data/string as string
+import route/lent (lent-bytes, lent-out)
+import semver/error (Error (..), error-text)
+import semver/req as req
+import semver/version as version
+
+code: Error -> I64
+code e = case e of
+  Empty -> 1
+  UnexpectedEnd _ -> 2
+  UnexpectedChar _ _ -> 3
+  UnexpectedCharAfter _ _ -> 4
+  ExpectedCommaFound _ _ -> 5
+  LeadingZero _ -> 6
+  Overflow _ -> 7
+  EmptySegment _ -> 8
+  IllegalCharacter _ -> 9
+  WildcardNotTheOnlyComparator _ -> 10
+  UnexpectedAfterWildcard -> 11
+  ExcessiveComparators -> 12
+
+check-version: RawPtr U8 -> I64 -> I64
+check-version text len = case version/parse (lent-bytes text len) of
+  Err e -> code e
+  Ok _ -> 0
+
+check-req: RawPtr U8 -> I64 -> I64
+check-req text len = case req/parse (lent-bytes text len) of
+  Err e -> code e
+  Ok _ -> 0
+
+ordered: (version/Version -> version/Version -> I64) -> Bytes -> Bytes -> I64
+ordered f a b = case version/parse a of
+  Err _ -> 2
+  Ok x -> case version/parse b of
+    Err _ -> 2
+    Ok y -> f x y
+
+compare-precedence: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64
+compare-precedence a a-len b b-len = ordered version/compare-precedence (lent-bytes a a-len) (lent-bytes b b-len)
+
+compare: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64
+compare a a-len b b-len = ordered version/compare (lent-bytes a a-len) (lent-bytes b b-len)
+
+matches: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64
+matches requirement r-len text v-len = case req/parse (lent-bytes requirement r-len) of
+  Err e -> wrapping-sub-i64 0 (code e)
+  Ok r -> case version/parse (lent-bytes text v-len) of
+    Err e -> wrapping-sub-i64 0 (code e)
+    Ok v -> if req/matches r v then 1 else 0
+
+canonical-req: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+canonical-req text len out cap = case req/parse (lent-bytes text len) of
+  Err e -> wrapping-sub-i64 0 (code e)
+  Ok r -> lent-out (string/to-bytes (req/to-text r)) out cap
+
+explain-version: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+explain-version text len out cap = case version/parse (lent-bytes text len) of
+  Err e -> lent-out (string/to-bytes (error-text e)) out cap
+  Ok _ -> 0
+
+explain-req: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+explain-req text len out cap = case req/parse (lent-bytes text len) of
+  Err e -> lent-out (string/to-bytes (error-text e)) out cap
+  Ok _ -> 0
+
+foreign export ccall "sv_check_version" check-version: RawPtr U8 -> I64 -> I64
+foreign export ccall "sv_check_req" check-req: RawPtr U8 -> I64 -> I64
+foreign export ccall "sv_compare_precedence" compare-precedence: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64
+foreign export ccall "sv_compare" compare: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64
+foreign export ccall "sv_matches" matches: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> I64
+foreign export ccall "sv_canonical_req" canonical-req: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "sv_explain_version" explain-version: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "sv_explain_req" explain-req: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64

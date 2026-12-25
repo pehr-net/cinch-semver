@@ -1,0 +1,19 @@
+-- | False terminates: semver/req's `comparators-from` without taking from its count, over a
+-- position whose advance no type states.
+
+import data/bytes as bytes
+import data/core
+
+after-one: Bytes -> I64 -> I64
+after-one b p = if p < bytes/len-i64 b then wrapping-add-i64 p 2 else p
+
+#[decreases(left)]
+comparators-from: Bytes -> I64 -> Nat -> I64
+comparators-from b p left =
+  if left == 0 then -1
+    else
+      let q = after-one b p in
+      if q == bytes/len-i64 b then q else comparators-from b q left
+
+main: [IO] Int
+main = if eq-i64 (comparators-from (bytes/new 4) 0 32) 4 then 0 else 1

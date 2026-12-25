@@ -1,0 +1,181 @@
+-- | The dot-separated identifiers after a `-` (pre-release) or a `+` (build metadata): scanning
+-- them, and the two orders over them. SemVer 2.0.0 items 9 to 11 give the characters, the
+-- leading-zero rule and the pre-release order; the order of build metadata, which the
+-- specification leaves out of precedence, is the Rust crate's.
+--
+-- Upstream (upstream.json): dtolnay/semver 1.0.28 at 7625c7aa3, src/parse.rs, src/impls.rs.
+
+import data/bool (not)
+import data/bytes as bytes
+import data/core (Err, None, Ok, Result, Some)
+import data/machine (wrapping-add-i64, wrapping-sub-i64)
+import data/string (String)
+import data/string as string
+import semver/error (EmptySegment, Error, IllegalCharacter, LeadingZero, Position, Pre)
+import semver/scan (byte-at, copy-of, is-digit, is-word)
+
+export Ident, none, is-none, ident-text, ident-bytes, Scan (..), scan, taken, parse
+export compare-pre, compare-build
+
+-- | A checked run of identifiers, or none. Its constructors stay here, so whoever holds one
+-- holds text that `scan` accepted, in a buffer nobody else can write.
+data Ident
+  | NoIdent
+  | IdentOf Bytes
+
+none: Ident
+none = NoIdent
+
+is-none: Ident -> Bool
+is-none x = case x of
+  NoIdent -> True
+  IdentOf _ -> False
+
+-- | A copy of the text, empty for none.
+ident-bytes: Ident -> Bytes
+ident-bytes x = case x of
+  NoIdent -> bytes/new 0
+  IdentOf b -> copy-of b 0 (bytes/len-i64 b)
+
+ident-text: Ident -> String
+ident-text x = case x of
+  NoIdent -> ""
+  IdentOf b -> case string/from-bytes b of
+    Some s -> s
+    None -> ""
+
+-- | Where the identifiers end, or why they do not scan. Ending where they started means there
+-- are none.
+data Scan
+  | ScanEnd I64
+  | ScanErr Error
+
+-- | Scan the identifiers from `p` up to the first byte that cannot continue them. In a
+-- pre-release, a run of digits with a zero in front is refused.
+scan: Bytes -> I64 -> I64 -> Position -> Bool -> Scan
+scan b n p pos strict = scan-from b n p p p False pos strict
+
+-- | `start` is where the whole run began, `seg` where this identifier did, `word` whether it holds
+-- anything but digits.
+#[decreases(n - i)]
+scan-from: Bytes -> I64 -> I64 -> I64 -> I64 -> Bool -> Position -> Bool -> Scan
+scan-from b n i start seg word pos strict =
+  if i < n then
+      let c = byte-at b i in
+      if is-word c then scan-from b n (wrapping-add-i64 i 1) start seg True pos strict
+        else if is-digit c then scan-from b n (wrapping-add-i64 i 1) start seg word pos strict
+        else if c == 46 then
+          if i == seg then ScanErr (EmptySegment pos)
+            else if strict && zero-led b i seg word then ScanErr (LeadingZero pos)
+            else scan-from b n (wrapping-add-i64 i 1) start (wrapping-add-i64 i 1) False pos strict
+        else scan-end b i start seg word pos strict
+    else scan-end b i start seg word pos strict
+
+scan-end: Bytes -> I64 -> I64 -> I64 -> Bool -> Position -> Bool -> Scan
+scan-end b i start seg word pos strict =
+  if i == seg then (if i == start then ScanEnd i else ScanErr (EmptySegment pos))
+    else if strict && zero-led b i seg word then ScanErr (LeadingZero pos)
+    else ScanEnd i
+
+-- | Whether the identifier from `seg` to `i` is a number of two digits or more that starts with 0.
+zero-led: Bytes -> I64 -> I64 -> Bool -> Bool
+zero-led b i seg word = not word && wrapping-sub-i64 i seg > 1 && byte-at b seg == 48
+
+-- | The identifiers `scan` found from `from` to `to`.
+taken: Bytes -> I64 -> I64 -> Ident
+taken b from to = if from == to then NoIdent else IdentOf (copy-of b from to)
+
+-- | A whole text as identifiers, the empty text giving none; `strict` for a pre-release.
+parse: Bytes -> Position -> Bool -> Result Error Ident
+parse b pos strict =
+  let n = bytes/len-i64 b in
+  case scan b n 0 pos strict of
+    ScanErr e -> Err e
+    ScanEnd e -> if e == n then Ok (taken b 0 n) else Err (IllegalCharacter pos)
+
+-- The orders ------------------------------------------------------------------
+
+-- | The precedence of two pre-releases, as -1, 0 or 1. None stands above any.
+compare-pre: Ident -> Ident -> I64
+compare-pre x y = case x of
+  NoIdent -> (case y of
+    NoIdent -> 0
+    IdentOf _ -> 1)
+  IdentOf a -> case y of
+    NoIdent -> -1
+    IdentOf b -> runs a (bytes/len-i64 a) 0 b (bytes/len-i64 b) 0
+
+-- | The order of two builds, as -1, 0 or 1: none below any, numbers by value and, where equal,
+-- by how many zeros are in front.
+compare-build: Ident -> Ident -> I64
+compare-build x y = case x of
+  NoIdent -> (case y of
+    NoIdent -> 0
+    IdentOf _ -> -1)
+  IdentOf a -> case y of
+    NoIdent -> 1
+    IdentOf b -> runs a (bytes/len-i64 a) 0 b (bytes/len-i64 b) 0
+
+-- | Compare identifier by identifier from `i` in `a` and `j` in `b`; the longer run is the
+-- greater when one is the start of the other.
+#[decreases(na - i)]
+runs: Bytes -> I64 -> I64 -> Bytes -> I64 -> I64 -> I64
+runs a na i b nb j =
+  let ie = segment-end a na i in
+  let je = segment-end b nb j in
+  let o = one a i ie b j je in
+  if o /= 0 then o
+    else if i <= ie && ie < na then
+      (if je < nb then runs a na (wrapping-add-i64 ie 1) b nb (wrapping-add-i64 je 1) else 1)
+    else if je < nb then -1
+    else 0
+
+-- | The next dot at or after `i`, or `n`.
+#[decreases(n - i)]
+segment-end: Bytes -> I64 -> I64 -> I64
+segment-end b n i =
+  if i < n then (if byte-at b i == 46 then i else segment-end b n (wrapping-add-i64 i 1)) else n
+
+-- | One identifier against another: numbers by value, any number below any word, words by ASCII.
+one: Bytes -> I64 -> I64 -> Bytes -> I64 -> I64 -> I64
+one a i ie b j je =
+  let da = all-digits a ie i in
+  let db = all-digits b je j in
+  if da then (if db then numbers a i ie b j je else -1)
+    else if db then 1
+    else words a i ie b j je
+
+#[decreases(e - i)]
+all-digits: Bytes -> I64 -> I64 -> Bool
+all-digits b e i = if i < e then (is-digit (byte-at b i) && all-digits b e (wrapping-add-i64 i 1)) else True
+
+-- | Two runs of digits by value, however long, then by length. Only a build has zeros in front.
+numbers: Bytes -> I64 -> I64 -> Bytes -> I64 -> I64 -> I64
+numbers a i ie b j je =
+  let si = past-zeros a ie i in
+  let sj = past-zeros b je j in
+  let by-width = sign (wrapping-sub-i64 ie si) (wrapping-sub-i64 je sj) in
+  if by-width /= 0 then by-width
+    else
+      let by-digits = words a si ie b sj je in
+      if by-digits /= 0 then by-digits else sign (wrapping-sub-i64 ie i) (wrapping-sub-i64 je j)
+
+#[decreases(e - i)]
+past-zeros: Bytes -> I64 -> I64 -> I64
+past-zeros b e i =
+  if i < e then (if byte-at b i == 48 then past-zeros b e (wrapping-add-i64 i 1) else i) else i
+
+-- | Byte by byte, the shorter first when it is the start of the longer.
+#[decreases(ie - i)]
+words: Bytes -> I64 -> I64 -> Bytes -> I64 -> I64 -> I64
+words a i ie b j je =
+  if i < ie then
+      if j < je then
+          let o = sign (byte-at a i) (byte-at b j) in
+          if o /= 0 then o else words a (wrapping-add-i64 i 1) ie b (wrapping-add-i64 j 1) je
+        else 1
+    else if j < je then -1
+    else 0
+
+sign: I64 -> I64 -> I64
+sign x y = if x < y then -1 else if y < x then 1 else 0

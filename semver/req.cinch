@@ -1,0 +1,307 @@
+-- | Version requirements, such as `>=1.2.3, <1.8`, by Cargo's rules. SemVer 2.0.0 defines no
+-- requirement syntax; what is read, matched and refused here is what the Rust crate `semver`,
+-- which Cargo uses, reads, matches and refuses. npm's and Python's rules differ.
+--
+-- Upstream (upstream.json): dtolnay/semver 1.0.28 at 7625c7aa3, src/parse.rs, src/eval.rs,
+-- src/lib.rs, src/display.rs.
+
+import data/bytes as bytes
+import data/core (Cons, Err, List, Nil, None, Ok, Option, Result, Some)
+import data/list (reverse)
+import data/machine (eq-u64, gt-u64, lt-u64, wrapping-add-i64)
+import data/string (String)
+import data/string as string
+import semver/error (Build, EmptySegment, Error, ExcessiveComparators, ExpectedCommaFound, Major, Minor, Patch, Position, Pre, UnexpectedAfterWildcard, UnexpectedCharAfter, WildcardNotTheOnlyComparator)
+import semver/ident (Ident, ScanEnd, ScanErr, compare-pre, ident-text, is-none, none, scan, taken)
+import semver/scan (byte-at, char-text, skip-spaces)
+import semver/version (Number, NumberErr, Version, number)
+
+export Op (..), Comparator (..), Req (..), star, parse, parse-text, parse-comparator
+export matches, comparator-matches, to-text, comparator-text
+
+data Op
+  | Exact
+  | Greater
+  | GreaterEq
+  | Less
+  | LessEq
+  | Tilde
+  | Caret
+  | Wildcard
+
+-- | An operator and a version that may stop after its major or minor number. A patch number
+-- comes only with a minor, and a pre-release only with a patch.
+data Comparator = { op: Op, on-major: U64, on-minor: Option U64, on-patch: Option U64, on-pre: Ident }
+
+-- | Every comparator has to match; none at all is `*`.
+data Req = { comparators: List Comparator }
+
+star: Req
+star = Req { comparators = Nil }
+
+-- Parsing -----------------------------------------------------------------------------
+
+-- | An operator, whether it was written, and the position after it.
+data Lead = { lop: Op, written: Bool, lend: I64 }
+
+lead-at: Bytes -> I64 -> Lead
+lead-at b p =
+  let c = byte-at b p in
+  let one = wrapping-add-i64 p 1 in
+  let two = wrapping-add-i64 p 2 in
+  if c == 61 then Lead { lop = Exact, written = True, lend = one }
+    else if c == 62 then
+      (if byte-at b one == 61 then Lead { lop = GreaterEq, written = True, lend = two }
+        else Lead { lop = Greater, written = True, lend = one })
+    else if c == 60 then
+      (if byte-at b one == 61 then Lead { lop = LessEq, written = True, lend = two }
+        else Lead { lop = Less, written = True, lend = one })
+    else if c == 126 then Lead { lop = Tilde, written = True, lend = one }
+    else if c == 94 then Lead { lop = Caret, written = True, lend = one }
+    else Lead { lop = Caret, written = False, lend = p }
+
+-- | Whether `*`, `x` or `X` is at `p`.
+wild-at: Bytes -> I64 -> Bool
+wild-at b p = let c = byte-at b p in c == 42 || c == 120 || c == 88
+
+-- | A comparator, the last part of it that was read, and the position after it and its spaces.
+data Parsed
+  | Parsed Comparator Position I64
+  | ParsedErr Error
+
+comparator-at: Bytes -> I64 -> I64 -> Parsed
+comparator-at b n p =
+  let l = lead-at b p in
+  case number b n (skip-spaces b n l.lend) Major of
+    NumberErr e -> ParsedErr e
+    Number a q ->
+      if byte-at b q /= 46 then closed b n q l.lop a None None Major
+        else
+          let r = wrapping-add-i64 q 1 in
+          if wild-at b r then after-wild b n (wrapping-add-i64 r 1) (wild-op l) a
+            else case number b n r Minor of
+              NumberErr e -> ParsedErr e
+              Number c s -> patch-at b n s l a c
+
+-- | The operator of a comparator with a wildcard: the one written, or `Wildcard`.
+wild-op: Lead -> Op
+wild-op l = if l.written then l.lop else Wildcard
+
+-- | After `I.*`: only another wildcard may follow a dot.
+after-wild: Bytes -> I64 -> I64 -> Op -> U64 -> Parsed
+after-wild b n p o a =
+  if byte-at b p /= 46 then closed b n p o a None None Minor
+    else if wild-at b (wrapping-add-i64 p 1) then closed b n (wrapping-add-i64 p 2) o a None None Patch
+    else ParsedErr UnexpectedAfterWildcard
+
+-- | After `I.J`: a patch number, a wildcard, or neither.
+patch-at: Bytes -> I64 -> I64 -> Lead -> U64 -> U64 -> Parsed
+patch-at b n p l a c =
+  if byte-at b p /= 46 then closed b n p l.lop a (Some c) None Minor
+    else
+      let q = wrapping-add-i64 p 1 in
+      if wild-at b q then closed b n (wrapping-add-i64 q 1) (wild-op l) a (Some c) None Patch
+        else case number b n q Patch of
+          NumberErr e -> ParsedErr e
+          Number d r -> pre-at b n r l.lop a c d
+
+-- | After `I.J.K`: a pre-release and a build, the build read and dropped.
+pre-at: Bytes -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Parsed
+pre-at b n p o a c d =
+  if byte-at b p == 45 then
+      let from = wrapping-add-i64 p 1 in
+      case scan b n from Pre True of
+        ScanErr e -> ParsedErr e
+        ScanEnd q -> if q == from then ParsedErr (EmptySegment Pre) else build-at b n q o a c d (taken b from q) Pre
+    else build-at b n p o a c d none Patch
+
+build-at: Bytes -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Ident -> Position -> Parsed
+build-at b n p o a c d x pos =
+  if byte-at b p == 43 then
+      let from = wrapping-add-i64 p 1 in
+      case scan b n from Build False of
+        ScanErr e -> ParsedErr e
+        ScanEnd q -> if q == from then ParsedErr (EmptySegment Build) else full b n q o a c d x Build
+    else full b n p o a c d x pos
+
+full: Bytes -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Ident -> Position -> Parsed
+full b n p o a c d x pos =
+  Parsed (Comparator { op = o, on-major = a, on-minor = Some c, on-patch = Some d, on-pre = x }) pos (skip-spaces b n p)
+
+-- | A comparator that stops before its patch number.
+closed: Bytes -> I64 -> I64 -> Op -> U64 -> Option U64 -> Option U64 -> Position -> Parsed
+closed b n p o a c d pos =
+  Parsed (Comparator { op = o, on-major = a, on-minor = c, on-patch = d, on-pre = none }) pos (skip-spaces b n p)
+
+-- | One comparator and nothing after it.
+parse-comparator: Bytes -> Result Error Comparator
+parse-comparator b =
+  let n = bytes/len-i64 b in
+  case comparator-at b n (skip-spaces b n 0) of
+    ParsedErr e -> Err e
+    Parsed c pos p -> if p == n then Ok c else Err (UnexpectedCharAfter pos (char-text b p))
+
+-- | The whole of `b` as a requirement. `b` is read during the call and not kept.
+parse: Bytes -> Result Error Req
+parse b =
+  let n = bytes/len-i64 b in
+  let p = skip-spaces b n 0 in
+  if wild-at b p then
+      let q = skip-spaces b n (wrapping-add-i64 p 1) in
+      if q == n then Ok star
+        else if byte-at b q == 44 then Err (WildcardNotTheOnlyComparator (char-text b p))
+        else Err UnexpectedAfterWildcard
+    else comparators-from b n p 32 Nil
+
+parse-text: String -> Result Error Req
+parse-text s = parse (string/to-bytes s)
+
+-- | The comparators from `p`, at most `left` of them, after those in `seen`, newest first.
+#[decreases(left)]
+comparators-from: Bytes -> I64 -> I64 -> Nat -> List Comparator -> Result Error Req
+comparators-from b n p left seen =
+  if left == 0 then Err ExcessiveComparators
+    else case comparator-at b n p of
+      ParsedErr e -> Err (lone-wildcard b n p e)
+      Parsed c pos q ->
+        if q == n then Ok (Req { comparators = reverse (Cons c seen) })
+          else if byte-at b q /= 44 then Err (ExpectedCommaFound pos (char-text b q))
+          else comparators-from b n (skip-spaces b n (wrapping-add-i64 q 1)) (left - 1) (Cons c seen)
+
+-- | The error for a comparator at `p` that did not parse with `e`: a `*` among others is named.
+lone-wildcard: Bytes -> I64 -> I64 -> Error -> Error
+lone-wildcard b n p e =
+  if wild-at b p then
+      let q = skip-spaces b n (wrapping-add-i64 p 1) in
+      if q == n || byte-at b q == 44 then WildcardNotTheOnlyComparator (char-text b p) else e
+    else e
+
+-- Matching ------------------------------------------------------------------------------
+
+-- | Whether `v` satisfies every comparator. A pre-release satisfies a requirement only when some
+-- comparator names a pre-release of the same three numbers.
+matches: Req -> Version -> Bool
+matches r v = all-match r.comparators v && (is-none v.pre || any-names r.comparators v)
+
+comparator-matches: Comparator -> Version -> Bool
+comparator-matches c v = holds c v && (is-none v.pre || names-pre c v)
+
+all-match: List Comparator -> Version -> Bool
+all-match cs v = case cs of
+  Nil -> True
+  Cons c rest -> holds c v && all-match rest v
+
+any-names: List Comparator -> Version -> Bool
+any-names cs v = case cs of
+  Nil -> False
+  Cons c rest -> names-pre c v || any-names rest v
+
+names-pre: Comparator -> Version -> Bool
+names-pre c v =
+  is-named c.on-pre && eq-u64 c.on-major v.major && same c.on-minor v.minor && same c.on-patch v.patch
+
+is-named: Ident -> Bool
+is-named x = if is-none x then False else True
+
+-- | Whether a number was written and is `x`.
+same: Option U64 -> U64 -> Bool
+same o x = case o of
+  None -> False
+  Some y -> eq-u64 x y
+
+-- | Whether a number was left out or is `x`.
+fits: Option U64 -> U64 -> Bool
+fits o x = case o of
+  None -> True
+  Some y -> eq-u64 x y
+
+holds: Comparator -> Version -> Bool
+holds c v = case c.op of
+  Exact -> exact c v
+  Wildcard -> exact c v
+  Greater -> beyond c v 1
+  GreaterEq -> exact c v || beyond c v 1
+  Less -> beyond c v (-1)
+  LessEq -> exact c v || beyond c v (-1)
+  Tilde -> tilde c v
+  Caret -> caret c v
+
+exact: Comparator -> Version -> Bool
+exact c v =
+  eq-u64 v.major c.on-major && fits c.on-minor v.minor && fits c.on-patch v.patch && compare-pre v.pre c.on-pre == 0
+
+-- | Whether `v` lies on the side `way` (1 above, -1 below) of everything the comparator names.
+beyond: Comparator -> Version -> I64 -> Bool
+beyond c v way =
+  if eq-u64 v.major c.on-major then
+      case c.on-minor of
+        None -> False
+        Some m -> if eq-u64 v.minor m then
+              case c.on-patch of
+                None -> False
+                Some k -> if eq-u64 v.patch k then compare-pre v.pre c.on-pre == way else side v.patch k way
+            else side v.minor m way
+    else side v.major c.on-major way
+
+-- | Whether unequal `x` and `y` stand as `way` says.
+side: U64 -> U64 -> I64 -> Bool
+side x y way = if way == 1 then gt-u64 x y else lt-u64 x y
+
+tilde: Comparator -> Version -> Bool
+tilde c v =
+  eq-u64 v.major c.on-major && fits c.on-minor v.minor && (case c.on-patch of
+    None -> compare-pre v.pre c.on-pre >= 0
+    Some k -> if eq-u64 v.patch k then compare-pre v.pre c.on-pre >= 0 else gt-u64 v.patch k)
+
+caret: Comparator -> Version -> Bool
+caret c v =
+  if eq-u64 v.major c.on-major then
+      case c.on-minor of
+        None -> True
+        Some m -> case c.on-patch of
+          None -> if gt-u64 c.on-major 0 then gt-u64 v.minor m || eq-u64 v.minor m else eq-u64 v.minor m
+          Some k ->
+            if eq-u64 v.minor m then
+                if eq-u64 v.patch k then compare-pre v.pre c.on-pre >= 0
+                  else gt-u64 v.patch k && (gt-u64 c.on-major 0 || gt-u64 m 0)
+              else gt-u64 c.on-major 0 && gt-u64 v.minor m
+    else False
+
+-- Writing ---------------------------------------------------------------------------------
+
+-- | The requirement in one spelling: `^` written out, builds dropped, `, ` between comparators.
+to-text: Req -> String
+to-text r = case r.comparators of
+  Nil -> "*"
+  Cons c rest -> string/join (Cons (comparator-text c) (texts rest)) ", "
+
+texts: List Comparator -> List String
+texts cs = case cs of
+  Nil -> Nil
+  Cons c rest -> Cons (comparator-text c) (texts rest)
+
+comparator-text: Comparator -> String
+comparator-text c = string/concat-all [op-text c.op, string/from-u64 c.on-major, lower-text c]
+
+lower-text: Comparator -> String
+lower-text c = case c.on-minor of
+  None -> star-text c.op
+  Some m -> string/concat-all [".", string/from-u64 m, (case c.on-patch of
+    None -> star-text c.op
+    Some k -> string/concat-all [".", string/from-u64 k, if is-none c.on-pre then "" else "-", ident-text c.on-pre])]
+
+star-text: Op -> String
+star-text o = case o of
+  Wildcard -> ".*"
+  other -> ""
+
+op-text: Op -> String
+op-text o = case o of
+  Exact -> "="
+  Greater -> ">"
+  GreaterEq -> ">="
+  Less -> "<"
+  LessEq -> "<="
+  Tilde -> "~"
+  Caret -> "^"
+  Wildcard -> ""

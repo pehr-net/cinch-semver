@@ -1,0 +1,20 @@
+-- | The check of cinch-semver's parser proof set (port.json "proofs"). Building it with Stage 3
+-- checks semver/scan, ident, version and req whole: every byte access's bound, every partial
+-- operation's evidence and every loop's measure. Run, it exits 0 when one version satisfies one
+-- requirement and the empty text is neither.
+
+import data/core (Err, Ok)
+import semver/error
+import semver/ident
+import semver/req as req
+import semver/scan
+import semver/version as version
+
+main: [IO] Int
+main = case version/parse-text "1.4.0" of
+  Err _ -> 1
+  Ok v -> case req/parse-text ">=1.2, <2" of
+    Err _ -> 1
+    Ok r -> case version/parse-text "" of
+      Ok _ -> 1
+      Err _ -> if req/matches r v then 0 else 1

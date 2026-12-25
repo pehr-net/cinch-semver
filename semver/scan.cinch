@@ -1,0 +1,61 @@
+-- | Reading a version string byte by byte. Every load goes through `byte-at`, which tests its
+-- position and answers -1 past the end, so a reader finds the end of the text as it finds any
+-- other byte, and no reader can leave the buffer.
+--
+-- Positions are `I64` byte indexes into the caller's `Bytes`, which is read and never written.
+
+import data/bytes as bytes
+import data/core (None, Some)
+import data/machine (u8-to-i64, wrapping-add-i64, wrapping-sub-i64)
+import data/nat as nat
+import data/string (String)
+import data/string as string
+
+export byte-at, copy-of, char-text, skip-spaces, is-digit, is-word
+
+-- | `x` as a `Nat`; a negative `x` is 0.
+nat-of: I64 -> Nat
+nat-of x = if 0 <= x then nat/from-i64 x else 0
+
+-- | The byte at `i`, or -1 outside `b`.
+#[inline(always)]
+byte-at: Bytes -> I64 -> I64
+byte-at b i = if 0 <= i && i < bytes/len-i64 b then u8-to-i64 (bytes/get-u8-at b i) else -1
+
+-- | `0` to `9`.
+#[inline(always)]
+is-digit: I64 -> Bool
+is-digit c = 48 <= c && c <= 57
+
+-- | A letter or the hyphen: what an identifier holds besides digits.
+#[inline(always)]
+is-word: I64 -> Bool
+is-word c = (97 <= c && c <= 122) || (65 <= c && c <= 90) || c == 45
+
+-- | A copy of the bytes from `from` up to `to`; none when that is not a range of `b`.
+copy-of: Bytes -> I64 -> I64 -> Bytes
+copy-of b from to =
+  if 0 <= from && from <= to then
+      let at = nat/from-i64 from in
+      let size = nat-of (wrapping-sub-i64 to from) in
+      if at + size <= bytes/len b then
+          let out = bytes/new size in
+          let _ = bytes/copy-range out b 0 at size in
+          out
+        else bytes/new 0
+    else bytes/new 0
+
+-- | The first position at or after `i` that does not hold a space.
+#[decreases(n - i)]
+skip-spaces: Bytes -> I64 -> I64 -> I64
+skip-spaces b n i =
+  if i < n then (if byte-at b i == 32 then skip-spaces b n (wrapping-add-i64 i 1) else i) else i
+
+-- | The character that starts at `i`, for a message; U+FFFD where the bytes are not UTF-8.
+char-text: Bytes -> I64 -> String
+char-text b i =
+  let c = byte-at b i in
+  let width = if c < 192 then 1 else if c < 224 then 2 else if c < 240 then 3 else 4 in
+  case string/from-bytes (copy-of b i (wrapping-add-i64 i width)) of
+    Some s -> if string/byte-length s == 0 then "�" else s
+    None -> "�"
