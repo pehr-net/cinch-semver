@@ -5,7 +5,8 @@
 
 long-a.bin and long-b.bin are 1.0.0 with a pre-release of 500,000 one-letter identifiers, alike but
 for the last. That each is a version is checked with the regular expression semver.org publishes, and
-their order by its rule: identifiers compare from the left, letters in ASCII order.
+their order by its rule: identifiers compare from the left, letters in ASCII order, numbers as numbers.
+long-1.bin and long-2.bin have one identifier, a number of a million digits, alike but for the last.
 """
 import pathlib
 import re
@@ -23,4 +24,12 @@ for last in 'ab':
     assert len(read[last]) == 500_000
     (HERE / f'long-{last}.bin').write_bytes(text.encode())
 assert read['a'] < read['b']
+number = {}
+for last in '12':
+    text = '1.0.0-' + '9' * 999_999 + last
+    number[last] = PUBLISHED.match(text)[4]
+    assert number[last].isdigit() and len(number[last]) == 1_000_000
+    (HERE / f'long-{last}.bin').write_bytes(text.encode())
+assert number['1'] < number['2']  # of one length, so in the digits' order
+print('long-1.bin and long-2.bin: versions, the first before the second')
 print('long-a.bin and long-b.bin: versions, the first before the second')
