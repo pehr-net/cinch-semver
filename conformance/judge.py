@@ -14,6 +14,7 @@ SOURCES holds the upstreams at upstream.json's pins (steps/fetch.sh). PYTHONPATH
 """
 import datetime
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -114,9 +115,11 @@ def judge(sources, asked, ours, crate, result):
     print('our answers by kind:', dict(kinds.most_common()))
     # The total is the crate's, which answers every question; the other judges' questions are among those.
     crate_seen, crate_wrong = (sum(n for who, n in c.items() if who.startswith('Rust crate')) for c in (seen, wrong))
+    commit = os.environ.get('PORT_COMMIT')
     result.write_text(json.dumps({
         'suite': SUITE, 'passed': crate_seen - crate_wrong, 'total': crate_seen,
         'date': datetime.datetime.now(datetime.UTC).date().isoformat(),
+        **({'port_commit': commit} if commit else {}),
         'sections': {who: {'passed': n - wrong[who], 'total': n} for who, n in sorted(seen.items())}}, indent=1) + '\n')
     return 1 if wrong else 0
 
