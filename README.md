@@ -10,6 +10,13 @@ affiliated with or endorsed by David Tolnay, the Semantic Versioning project or 
 Where this library disagrees with the specification on a version, or with the crate on a
 requirement, the bug is ours.
 
+## Status
+
+As of 2026-12-25 **nothing here has been compiled, tested or proved.** The library, its tests, its
+conformance programs and its proof programs are written, and a review by reading has been acted on.
+The first build is queued. Until it has passed, read every claim below as what is meant to be shown,
+and do not depend on this library.
+
 ## Scope
 
 | Part | Whose rules | State |

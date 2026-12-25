@@ -115,7 +115,7 @@
    "false": "proofs/false/effects-foreign"
   },
   "effects/bounded-writes": {
-   "excluded": "not stated: read from the source, the one write in the library is copy-of's, into a buffer it has just made, but an interface does not say which Bytes a function writes into (cinch-patch-series friction 83)"
+   "excluded": "not stated: read from the source, the one write in the library is copy-of's, into a buffer it has just made, but an interface does not say which Bytes a function writes into"
   },
   "effects/stable-input": {
    "excluded": "not stated: a caller must leave the text unchanged during a call. A Version and a Req keep copies of what they hold, so nothing done to the text afterwards reaches them"
