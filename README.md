@@ -43,6 +43,11 @@ port.json's `proofs` states each claim, and `proofs/result.json` what the prover
 - **Tested, not proved:** that it accepts the right texts, orders them correctly and matches as
   Cargo does. That is what the tests and "Conformance" below are for.
 
+The pinned compiler has two known faults through which it can accept a false proof: it can take a reused
+name for the outer one, and it can be talked into a loop that never ends. A text search finds neither
+pattern in this library's own code (2026-12-25); the standard library's code was not searched. Both are
+rows of the ports' shared list of assumptions, which port.json answers.
+
 ## Conformance
 
 Semantic Versioning has no official test suite: we looked for one and found none, in the
