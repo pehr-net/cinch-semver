@@ -167,12 +167,12 @@ Counted by function, against the Rust crate semver 1.0.28, and python-semver 3.2
 |---|---|---|
 | Code | 69% (34 of 49) | 91% (34 of 37) |
 | Tests | 42% (21 of 49) | 56% (21 of 37) |
-| Proved in bounds | 57% (28 of 49) | 75% (28 of 37) |
-| Proved never to trap | 57% (28 of 49) | 75% (28 of 37) |
-| Proved to end | 57% (28 of 49) | 75% (28 of 37) |
+| Proved in bounds | 0% (0 of 49) | 0% (0 of 37) |
+| Proved never to trap | 0% (0 of 49) | 0% (0 of 37) |
+| Proved to end | 0% (0 of 49) | 0% (0 of 37) |
 | Proved right | 0% (0 of 49) | 0% (0 of 37) |
 
-Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. The three proofs of safety are counted apart: in bounds (every read and write by index stays inside its buffer), never to trap, and always to end. All three hold of 57% (28 of 49), which is the one figure the results page gives. Proved right: that it gives the right answer is proved. A function with no read by index, or nothing that can trap, is ticked only where a claim covers it, and a type or a constant has nothing to prove and is not. Computed from the committed list and results, never typed in.
+Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. The three proofs of safety are counted apart: in bounds (every read and write by index stays inside its buffer), never to trap (running out of memory or stack is not counted as one), and always to end. All three hold of 0% (0 of 49), which is the one figure the results page gives. Proved right: that it gives the right answer is proved. A proof is of the port's own code: what that calls in the standard library is outside it, unless the claim says otherwise. A function with no read by index, or nothing that can trap, is ticked only where a claim covers it, and a type or a constant has nothing to prove and is not. Computed from the committed list and results, never typed in.
 
 **Not written yet:** `Version: Serialize and Deserialize`, `VersionReq: Serialize and Deserialize`, `Comparator: Serialize and Deserialize`.
 

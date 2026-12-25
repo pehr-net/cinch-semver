@@ -15,7 +15,7 @@ import data/string (String)
 import data/string as string
 import relation/eq (Eq)
 import semver/error (Build, EmptySegment, Error, ExcessiveComparators, ExpectedCommaFound, LeadingZero, Major, Minor, Overflow, Patch, Position, Pre, UnexpectedAfterWildcard, UnexpectedChar, UnexpectedCharAfter, UnexpectedEnd, WildcardNotTheOnlyComparator)
-import semver/ident (Ident, ScanEnd, ScanErr, compare-pre, ident-text, is-none, none, scan, taken)
+import semver/ident (Ident, Scan, ScanEnd, ScanErr, compare-pre, ident-text, is-none, none, reach, taken, unreached)
 import semver/ident as ident
 import semver/scan (byte-at, char-text, is-digit, skip-spaces)
 import semver/version (Version, digit, place, too-large)
@@ -112,6 +112,10 @@ after-wild b n p o a =
     else if wild-at b (wrapping-add-i64 p 1) then closed b n (wrapping-add-i64 p 2) o a None None Patch
     else ParsedErr UnexpectedAfterWildcard
 
+-- | The identifiers from `p`, as semver/ident's `scan`, which says why it is here as well.
+scan: Bytes -> I64 -> I64 -> Position -> Bool -> Scan
+scan b n p pos strict = let q = reach b n p strict in if q >= 0 then ScanEnd q else ScanErr (unreached q pos)
+
 -- | After `I.J.K`: a pre-release and a build, the build read and dropped.
 pre-at: Bytes -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Parsed
 pre-at b n p o a c d =
@@ -133,12 +137,16 @@ build-at b n p o a c d x pos =
 
 full: Bytes -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Ident -> Position -> Parsed
 full b n p o a c d x pos =
-  Parsed (Comparator { op = o, on-major = a, on-minor = Some c, on-patch = Some d, on-pre = x }) pos (skip-spaces b n p)
+  let made = Comparator { op = o, on-major = a, on-minor = Some c, on-patch = Some d, on-pre = x } in
+  let q = skip-spaces b n p in
+  Parsed made pos q
 
 -- | A comparator that stops before its patch number.
 closed: Bytes -> I64 -> I64 -> Op -> U64 -> Option U64 -> Option U64 -> Position -> Parsed
 closed b n p o a c d pos =
-  Parsed (Comparator { op = o, on-major = a, on-minor = c, on-patch = d, on-pre = none }) pos (skip-spaces b n p)
+  let made = Comparator { op = o, on-major = a, on-minor = c, on-patch = d, on-pre = none } in
+  let q = skip-spaces b n p in
+  Parsed made pos q
 
 -- | One comparator and nothing after it.
 parse-comparator: Bytes -> Result Error Comparator
@@ -171,7 +179,7 @@ comparators-from b n p left seen =
     else case comparator-at b n p of
       ParsedErr e -> Err (lone-wildcard b n p e)
       Parsed c pos q ->
-        if q == n then Ok (Req { comparators = reverse (Cons c seen) })
+        if q == n then (let made = Req { comparators = reverse (Cons c seen) } in Ok made)
           else if byte-at b q /= 44 then Err (ExpectedCommaFound pos (char-text b q))
           else comparators-from b n (skip-spaces b n (wrapping-add-i64 q 1)) (left - 1) (Cons c seen)
 
