@@ -1,6 +1,6 @@
 {
- "date": "2026-12-25T01:57:48-0600",
- "port_commit": "8e0aa3e13",
+ "date": "2026-12-25T10:34:25-0600",
+ "port_commit": "2c1852081",
  "machine": "cinchb",
  "opt": 2,
  "compiler": {
@@ -10,8 +10,8 @@
   "patches": [],
   "tree_diff_sha256": null,
   "stage3_sha256": "34daddd195625ed613a2c95cbb310ffd1e82a20e470bc2080ffb42f0abe835b3",
-  "driver_sha256": "b93744a48bc2e51349ec510b79d5c029804aa725e309d73d6a648676f80b4a82",
-  "driver_key": "d86863c60f5a43dc",
+  "driver_sha256": "2be93aa7868957d6b370bb8e2f9311badc6670afb3dcee47d9deba0e6349cd19",
+  "driver_key": "decb48720986a595",
   "target": "x86_64-pc-linux-gnu",
   "llvm": "Ubuntu clang version 21.1.8 (6ubuntu1)",
   "os": "Ubuntu 26.04.1 LTS"
@@ -39,7 +39,7 @@
     "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
     "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "4346a1093242ec0f357c414628832f798b87ccc5",
+    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef",
     "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
     "tests/req.cinch": "d18d605c20e82c0bd8dc8eefab602f1b70e881ea",
     "tests/version.cinch": "52120edd0186dde067f81a56ed7cbc22ce51d775"
@@ -70,7 +70,7 @@
     "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
     "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "4346a1093242ec0f357c414628832f798b87ccc5",
+    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef",
     "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
     "tests/req.cinch": "d18d605c20e82c0bd8dc8eefab602f1b70e881ea",
     "tests/version.cinch": "52120edd0186dde067f81a56ed7cbc22ce51d775"
@@ -101,7 +101,7 @@
     "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
     "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "4346a1093242ec0f357c414628832f798b87ccc5",
+    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef",
     "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
     "tests/req.cinch": "d18d605c20e82c0bd8dc8eefab602f1b70e881ea",
     "tests/version.cinch": "52120edd0186dde067f81a56ed7cbc22ce51d775"
@@ -124,7 +124,7 @@
     "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
     "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "4346a1093242ec0f357c414628832f798b87ccc5"
+    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef"
    },
    "false": {
     "proofs/false/parser-bounds/byte-read.cinch": "refused",
@@ -145,7 +145,7 @@
     "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
     "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "4346a1093242ec0f357c414628832f798b87ccc5"
+    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef"
    },
    "false": {
     "proofs/false/parser-no-fault/negative-length.cinch": "refused"
@@ -162,16 +162,18 @@
     "proofs/false/parser-terminates/comparators-uncounted.cinch": "5bb46cedfc471fffa3e61c73a2cb9b9e7d1be44e",
     "proofs/false/parser-terminates/digits-in-place.cinch": "da74fbb09527333d7a75d7632fec55300324701c",
     "proofs/false/parser-terminates/dot-not-passed.cinch": "a109f279d7eedded7b273cccd4da92608abf3b98",
+    "proofs/false/parser-terminates/number-not-passed.cinch": "f8d628218c5d04d5f22d4a6c5ad6d5af24d6e2ad",
     "semver/error.cinch": "68c2dba9250baed2be1e651fd0b55d1807d14afd",
     "semver/ident.cinch": "835d2c58edd80d4f9162fdb4da848d8f1a88537d",
     "semver/req.cinch": "7cf8586ffd6a96bf05a50e922ba50dca2aab724c",
     "semver/scan.cinch": "30a1a41de2b38543f35588d07f08b97728b8d29d",
-    "semver/version.cinch": "4346a1093242ec0f357c414628832f798b87ccc5"
+    "semver/version.cinch": "08706c3e0efb488e27b19960bd8b4c43bdccf3ef"
    },
    "false": {
     "proofs/false/parser-terminates/comparators-uncounted.cinch": "refused",
     "proofs/false/parser-terminates/digits-in-place.cinch": "refused",
-    "proofs/false/parser-terminates/dot-not-passed.cinch": "refused"
+    "proofs/false/parser-terminates/dot-not-passed.cinch": "refused",
+    "proofs/false/parser-terminates/number-not-passed.cinch": "refused"
    },
    "assumed": []
   }

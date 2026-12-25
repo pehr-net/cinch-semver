@@ -3,6 +3,7 @@
  "passed": 180051,
  "total": 180051,
  "date": "2026-12-25",
+ "port_commit": "2c1852081",
  "sections": {
   "Rust crate, matching": {
    "passed": 60000,
