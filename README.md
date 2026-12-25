@@ -12,10 +12,10 @@ requirement, the bug is ours.
 
 ## Status
 
-As of 2026-12-25 **nothing here has been compiled, tested or proved.** The library, its tests, its
-conformance programs and its proof programs are written, and a review by reading has been acted on.
-The first build is queued. Until it has passed, read every claim below as what is meant to be shown,
-and do not depend on this library.
+As of 2026-12-25 the library compiles with the pinned Cinch and its 15 tests by hand pass. **It has not
+been compared with the crate yet, and no claim has been checked.** The comparison, the proof programs
+and the functions for Rust and Python are written and have not run. Until they have, read the claims
+below as what is meant to be shown, and do not depend on this library.
 
 ## Scope
 
