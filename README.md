@@ -142,10 +142,10 @@ Counted by function, against the Rust crate semver 1.0.28, and python-semver 3.2
 |---|---|---|
 | Code | 51% (25 of 49) | 67% (25 of 37) |
 | Tests | 32% (16 of 49) | 43% (16 of 37) |
-| Proved safe | 51% (25 of 49) | 67% (25 of 37) |
+| Proved safe | 38% (19 of 49) | 51% (19 of 37) |
 | Proved right | 0% (0 of 49) | 0% (0 of 37) |
 
-Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. Computed from the committed list and results, never typed in.
+Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. A type or a constant has nothing to prove, and is not ticked. Computed from the committed list and results, never typed in.
 
 **Not written yet:** `Version: Hash`, `Version: Serialize and Deserialize`, `VersionReq: equality`, `VersionReq: Hash`, `VersionReq: Serialize and Deserialize`, `Comparator and Op: equality`, `Comparator and Op: Hash`, `Comparator: Serialize and Deserialize`, `Prerelease and BuildMetadata: Hash`, `python-semver: finalize_version`, `python-semver: replace`, `python-semver: is_compatible`.
 
