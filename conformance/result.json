@@ -1,0 +1,44 @@
+{
+ "suite": "generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows",
+ "passed": 180051,
+ "total": 180051,
+ "date": "2026-12-25",
+ "sections": {
+  "Rust crate, matching": {
+   "passed": 60000,
+   "total": 60000
+  },
+  "Rust crate, order": {
+   "passed": 40030,
+   "total": 40030
+  },
+  "Rust crate, requirements": {
+   "passed": 40000,
+   "total": 40000
+  },
+  "Rust crate, versions": {
+   "passed": 40021,
+   "total": 40021
+  },
+  "python-semver, precedence": {
+   "passed": 28536,
+   "total": 28536
+  },
+  "python-semver, versions": {
+   "passed": 39300,
+   "total": 39300
+  },
+  "specification and npm examples": {
+   "passed": 51,
+   "total": 51
+  },
+  "specification, its regular expression": {
+   "passed": 40021,
+   "total": 40021
+  },
+  "text written back": {
+   "passed": 20413,
+   "total": 20413
+  }
+ }
+}
