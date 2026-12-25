@@ -14,7 +14,7 @@ import data/string (String)
 import data/string as string
 import relation/eq (Eq)
 import semver/error (Build, Empty, EmptySegment, Error, LeadingZero, Major, Minor, Overflow, Patch, Position, Pre, UnexpectedChar, UnexpectedCharAfter, UnexpectedEnd)
-import semver/ident (Ident, Scan, ScanEnd, ScanErr, compare-build, compare-pre, ident-text, is-none, none, scan, taken)
+import semver/ident (Ident, Scan, ScanEnd, ScanErr, compare-build, compare-pre, ident-text, is-none, none, reach, taken, unreached)
 import semver/ident as ident
 import semver/scan (byte-at, char-text, is-digit)
 
@@ -100,6 +100,10 @@ place k = if k == 0 then Major else if k == 1 then Minor else Patch
 parse-text: String -> Result Error Version
 parse-text s = parse (string/to-bytes s)
 
+-- | The identifiers from `p`, as semver/ident's `scan`, which says why it is here as well.
+scan: Bytes -> I64 -> I64 -> Position -> Bool -> Scan
+scan b n p pos strict = let q = reach b n p strict in if q >= 0 then ScanEnd q else ScanErr (unreached q pos)
+
 -- | What follows the three numbers, from `p`: a pre-release, a build, or both.
 suffix: Bytes -> I64 -> I64 -> U64 -> U64 -> U64 -> Result Error Version
 suffix b n p a c d =
@@ -110,6 +114,9 @@ suffix b n p a c d =
         ScanEnd q -> if q == from then Err (EmptySegment Pre) else metadata b n q a c d (taken b from q) Pre
     else metadata b n p a c d none Patch
 
+versioned: U64 -> U64 -> U64 -> Ident -> Ident -> Result Error Version
+versioned a c d x y = let v = Version { major = a, minor = c, patch = d, pre = x, build = y } in Ok v
+
 -- | A build from `p`, after what `pos` names, and then the end of the text.
 metadata: Bytes -> I64 -> I64 -> U64 -> U64 -> U64 -> Ident -> Position -> Result Error Version
 metadata b n p a c d x pos =
@@ -118,9 +125,9 @@ metadata b n p a c d x pos =
       case scan b n from Build False of
         ScanErr e -> Err e
         ScanEnd q -> if q == from then Err (EmptySegment Build)
-          else if q == n then Ok (Version { major = a, minor = c, patch = d, pre = x, build = taken b from q })
+          else if q == n then versioned a c d x (taken b from q)
           else Err (UnexpectedCharAfter Build (char-text b q))
-    else if p == n then Ok (Version { major = a, minor = c, patch = d, pre = x, build = none })
+    else if p == n then versioned a c d x none
     else Err (UnexpectedCharAfter pos (char-text b p))
 
 -- Order ---------------------------------------------------------------------------
