@@ -8,14 +8,16 @@
 import data/bool (not)
 import data/bytes as bytes
 import data/core (Err, None, Ok, Result, Some)
+import data/hash (Hash, hash)
 import data/machine (wrapping-add-i64, wrapping-sub-i64)
 import data/string (String)
 import data/string as string
+import relation/eq (Eq)
 import semver/error (EmptySegment, Error, IllegalCharacter, LeadingZero, Position, Pre)
 import semver/scan (byte-at, copy-of, is-digit, is-word)
 
 export Ident, none, is-none, ident-text, ident-bytes, Scan (..), scan, taken, parse
-export compare-pre, compare-build
+export compare-pre, compare-build, same, digest
 
 -- | A checked run of identifiers, or none. Its constructors stay here, so whoever holds one
 -- holds text that `scan` accepted, in a buffer nobody else can write.
@@ -179,3 +181,26 @@ words a i ie b j je =
 
 sign: I64 -> I64 -> I64
 sign x y = if x < y then -1 else if y < x then 1 else 0
+
+-- Equality and hashing ---------------------------------------------------------
+
+-- | Whether two are the same text. For checked identifiers that is the same as an order of 0.
+same: Ident -> Ident -> Bool
+same x y = case x of
+  NoIdent -> is-none y
+  IdentOf a -> case y of
+    NoIdent -> False
+    IdentOf b -> bytes/compare a b == 0
+
+-- | Equal identifiers have equal digests.
+digest: Ident -> Nat
+digest x = case x of
+  NoIdent -> 0
+  IdentOf b -> hash b
+
+instance Eq_Ident: Eq Ident
+  (==) x y = same x y
+  (/=) x y = not (same x y)
+
+instance Hash_Ident: Hash Ident
+  hash x = digest x

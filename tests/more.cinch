@@ -1,0 +1,103 @@
+-- | What the crate derives or has for its types, and what python-semver has beyond it: equality, digests
+-- and the functions that change a version. The answers here are by hand; conformance asks the crate
+-- and python-semver.
+
+import data/core (Cons, Err, List, Nil, Ok, Option, Result, Some)
+import data/hash (hash)
+import data/hash-map as hash-map
+import data/string (String)
+import data/string as string
+import semver/error (Error, error-text)
+import semver/req (Caret, Comparator, Exact, Req, Wildcard, comparator-digest, op-digest, same-comparator, same-op)
+import semver/req as req
+import semver/version (Version)
+import semver/version as version
+import tests/check (Outcome, expect-text, expect-true, outcome)
+
+export more-tests
+
+on-reqs: (Req -> Req -> Bool) -> String -> String -> Bool
+on-reqs f a b = case req/parse-text a of
+  Err _ -> False
+  Ok x -> case req/parse-text b of
+    Err _ -> False
+    Ok y -> f x y
+
+on-versions: (Version -> Version -> Bool) -> String -> String -> Bool
+on-versions f a b = case version/parse-text a of
+  Err _ -> False
+  Ok x -> case version/parse-text b of
+    Err _ -> False
+    Ok y -> f x y
+
+on-comparators: (Comparator -> Comparator -> Bool) -> String -> String -> Bool
+on-comparators f a b = case req/parse-comparator (string/to-bytes a) of
+  Err _ -> False
+  Ok x -> case req/parse-comparator (string/to-bytes b) of
+    Err _ -> False
+    Ok y -> f x y
+
+-- | The same requirement, by the function, the class and the digest.
+same-req: Req -> Req -> Bool
+same-req x y = req/same x y && x == y && hash x == hash y
+
+unlike: Req -> Req -> Bool
+unlike x y = if req/same x y || x == y then False else True
+
+same-version: Version -> Version -> Bool
+same-version x y = version/same x y && x == y && hash x == hash y
+
+changed: (Version -> Result Error Version) -> String -> String
+changed f a = case version/parse-text a of
+  Err e -> error-text e
+  Ok v -> case f v of
+    Err e -> error-text e
+    Ok w -> version/to-text w
+
+-- | What a map keyed by versions holds for `b`, given one entry for `a`.
+kept: String -> String -> String
+kept a b = case version/parse-text a of
+  Err e -> error-text e
+  Ok x -> case version/parse-text b of
+    Err e -> error-text e
+    Ok y -> case hash-map/lookup y (hash-map/insert x "found" hash-map/empty) of
+      Some s -> s
+      _ -> "none"
+
+more-tests: Unit -> List Outcome
+more-tests _ = [
+  outcome "equality and digests" [
+    expect-true "a version" (on-versions same-version "1.2.3-a.1+b" "1.2.3-a.1+b"),
+    expect-true "a build differs" (on-versions (\x y -> if x == y then False else True) "1.2.3+1" "1.2.3+01"),
+    expect-true "spaces" (on-reqs same-req ">=1.2, <2" ">= 1.2 ,<2"),
+    expect-true "wildcards" (on-reqs same-req "1.x" "1.*"),
+    expect-true "an operator left out" (on-reqs same-req "1.2" "^1.2"),
+    expect-true "a wildcard is no caret" (on-reqs unlike "1.*" "1"),
+    expect-true "a number left out" (on-reqs unlike ">=1" ">=1.0"),
+    expect-true "the order" (on-reqs unlike "1, 2" "2, 1"),
+    expect-true "one more" (on-reqs unlike "1" "1, 2"),
+    expect-true "any" (on-reqs same-req "*" "x"),
+    expect-true "a pre-release" (on-reqs unlike "=1.2.3-a" "=1.2.3-b"),
+    expect-true "comparators" (on-comparators (\x y -> same-comparator x y && comparator-digest x == comparator-digest y) "~1.2" "~ 1.2"),
+    expect-true "operators" (same-op Caret Caret && op-digest Exact == op-digest Exact && (if same-op Exact Wildcard then False else True)),
+    expect-text "a key found" (kept "1.2.3-a" "1.2.3-a") "found",
+    expect-text "a key not found" (kept "1.2.3-a" "1.2.3-b") "none"
+  ],
+  outcome "changed versions" [
+    expect-text "finalize" (changed (\v -> Ok (version/finalize v)) "1.2.3-rc.5+7") "1.2.3",
+    expect-text "with-pre" (changed (version/with-pre "beta.2") "1.2.3-rc.5+7") "1.2.3-beta.2+7",
+    expect-text "with-pre, none" (changed (version/with-pre "") "1.2.3-rc.5+7") "1.2.3+7",
+    expect-text "with-pre, refused" (changed (version/with-pre "01") "1.2.3") "invalid leading zero in pre-release identifier",
+    expect-text "with-build" (changed (version/with-build "01") "1.2.3-rc.5+7") "1.2.3-rc.5+01",
+    expect-text "with-build, refused" (changed (version/with-build "a..b") "1.2.3") "empty identifier segment in build metadata"
+  ],
+  outcome "is-compatible" [
+    expect-true "a higher minor" (on-versions version/is-compatible "1.1.0" "1.2.0"),
+    expect-true "a lower minor" (on-versions (\x y -> if version/is-compatible x y then False else True) "1.1.0" "1.0.0"),
+    expect-true "a lower patch" (on-versions version/is-compatible "1.1.1" "1.1.0"),
+    expect-true "another major" (on-versions (\x y -> if version/is-compatible x y then False else True) "1.1.0" "2.1.0"),
+    expect-true "below 1.0.0" (on-versions (\x y -> if version/is-compatible x y then False else True) "0.1.0" "0.1.1"),
+    expect-true "below 1.0.0, the same" (on-versions version/is-compatible "0.1.1" "0.1.1+b"),
+    expect-true "a pre-release" (on-versions (\x y -> if version/is-compatible x y then False else True) "1.1.0-a" "1.1.0")
+  ]
+]

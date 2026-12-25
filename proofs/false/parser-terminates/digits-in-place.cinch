@@ -1,4 +1,4 @@
--- | False terminates: semver/version's `digits` reading the same digit again.
+-- | False terminates: semver/version's `three` in a number, reading the same digit again.
 
 import data/bytes as bytes
 import data/core

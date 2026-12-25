@@ -1,7 +1,7 @@
 //! Answers conformance/corpus.py's questions with the `semver` crate: a file of questions in, a
 //! line of answer each out, in the words testee.cinch uses.
 
-use semver::{Version, VersionReq};
+use semver::{BuildMetadata, Prerelease, Version, VersionReq};
 use std::cmp::Ordering;
 use std::io::Write;
 
@@ -29,6 +29,20 @@ fn answer(line: &str) -> Result<String, semver::Error> {
             let (r, v) = (VersionReq::parse(a)?, Version::parse(b)?);
             if r.matches(&v) { "yes" } else { "no" }.to_string()
         }
+        "E" => if VersionReq::parse(a)? == VersionReq::parse(b)? { "yes" } else { "no" }.to_string(),
+        "F" => {
+            let v = Version::parse(a)?;
+            format!("ok {}", Version::new(v.major, v.minor, v.patch))
+        }
+        "P" => {
+            let v = Version::parse(a)?;
+            format!("ok {}", Version { pre: Prerelease::new(b)?, ..v })
+        }
+        "B" => {
+            let v = Version::parse(a)?;
+            format!("ok {}", Version { build: BuildMetadata::new(b)?, ..v })
+        }
+        "K" => "not in the crate".to_string(),
         _ => "unknown question".to_string(),
     })
 }

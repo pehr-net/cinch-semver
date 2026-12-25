@@ -5,19 +5,24 @@
 -- Upstream (upstream.json): dtolnay/semver 1.0.28 at 7625c7aa3, src/parse.rs, src/eval.rs,
 -- src/lib.rs, src/display.rs.
 
+import data/bool (not)
 import data/bytes as bytes
 import data/core (Cons, Err, List, Nil, None, Ok, Option, Result, Some)
+import data/hash (Hash, hash)
 import data/list (reverse)
-import data/machine (eq-u64, gt-u64, lt-u64, wrapping-add-i64)
+import data/machine (eq-u64, gt-u64, lt-u64, wrapping-add-i64, wrapping-add-u64, wrapping-mul-u64)
 import data/string (String)
 import data/string as string
-import semver/error (Build, EmptySegment, Error, ExcessiveComparators, ExpectedCommaFound, Major, Minor, Patch, Position, Pre, UnexpectedAfterWildcard, UnexpectedCharAfter, WildcardNotTheOnlyComparator)
+import relation/eq (Eq)
+import semver/error (Build, EmptySegment, Error, ExcessiveComparators, ExpectedCommaFound, LeadingZero, Major, Minor, Overflow, Patch, Position, Pre, UnexpectedAfterWildcard, UnexpectedChar, UnexpectedCharAfter, UnexpectedEnd, WildcardNotTheOnlyComparator)
 import semver/ident (Ident, ScanEnd, ScanErr, compare-pre, ident-text, is-none, none, scan, taken)
-import semver/scan (byte-at, char-text, skip-spaces)
-import semver/version (Number, NumberErr, Version, number)
+import semver/ident as ident
+import semver/scan (byte-at, char-text, is-digit, skip-spaces)
+import semver/version (Version, digit, place, too-large)
 
 export Op (..), Comparator (..), Req (..), star, parse, parse-text, parse-comparator
 export matches, comparator-matches, to-text, comparator-text
+export same, same-comparator, same-op, digest, comparator-digest, op-digest
 
 data Op
   | Exact
@@ -41,25 +46,6 @@ star = Req { comparators = Nil }
 
 -- Parsing -----------------------------------------------------------------------------
 
--- | An operator, whether it was written, and the position after it.
-data Lead = { lop: Op, written: Bool, lend: I64 }
-
-lead-at: Bytes -> I64 -> Lead
-lead-at b p =
-  let c = byte-at b p in
-  let one = wrapping-add-i64 p 1 in
-  let two = wrapping-add-i64 p 2 in
-  if c == 61 then Lead { lop = Exact, written = True, lend = one }
-    else if c == 62 then
-      (if byte-at b one == 61 then Lead { lop = GreaterEq, written = True, lend = two }
-        else Lead { lop = Greater, written = True, lend = one })
-    else if c == 60 then
-      (if byte-at b one == 61 then Lead { lop = LessEq, written = True, lend = two }
-        else Lead { lop = Less, written = True, lend = one })
-    else if c == 126 then Lead { lop = Tilde, written = True, lend = one }
-    else if c == 94 then Lead { lop = Caret, written = True, lend = one }
-    else Lead { lop = Caret, written = False, lend = p }
-
 -- | Whether `*`, `x` or `X` is at `p`.
 wild-at: Bytes -> I64 -> Bool
 wild-at b p = let c = byte-at b p in c == 42 || c == 120 || c == 88
@@ -71,21 +57,53 @@ data Parsed
 
 comparator-at: Bytes -> I64 -> I64 -> Parsed
 comparator-at b n p =
-  let l = lead-at b p in
-  case number b n (skip-spaces b n l.lend) Major of
-    NumberErr e -> ParsedErr e
-    Number a q ->
-      if byte-at b q /= 46 then closed b n q l.lop a None None Major
-        else
-          let r = wrapping-add-i64 q 1 in
-          if wild-at b r then after-wild b n (wrapping-add-i64 r 1) (wild-op l) a
-            else case number b n r Minor of
-              NumberErr e -> ParsedErr e
-              Number c s -> patch-at b n s l a c
+  let c = byte-at b p in
+  let one = wrapping-add-i64 p 1 in
+  let two = wrapping-add-i64 p 2 in
+  if c == 61 then numbers b n one Exact True
+    else if c == 62 then (if byte-at b one == 61 then numbers b n two GreaterEq True else numbers b n one Greater True)
+    else if c == 60 then (if byte-at b one == 61 then numbers b n two LessEq True else numbers b n one Less True)
+    else if c == 126 then numbers b n one Tilde True
+    else if c == 94 then numbers b n one Caret True
+    else numbers b n p Caret False
 
--- | The operator of a comparator with a wildcard: the one written, or `Wildcard`.
-wild-op: Lead -> Op
-wild-op l = if l.written then l.lop else Wildcard
+-- | The numbers from `p`, after an operator and its spaces; `written` when the operator was.
+numbers: Bytes -> I64 -> I64 -> Op -> Bool -> Parsed
+numbers b n p o written = let q = skip-spaces b n p in parts b n q q 0 o written 0 0 0
+
+-- | Up to three numbers and what follows them, in one loop, as semver/version's `three`: `p` is in number
+-- `k` (0, 1, 2), which began at `from` and is `v` so far; `a` and `c` are the numbers before it.
+#[decreases(n - p)]
+parts: Bytes -> I64 -> I64 -> I64 -> I64 -> Op -> Bool -> U64 -> U64 -> U64 -> Parsed
+parts b n p from k o written a c v =
+  if p < n then
+      let x = byte-at b p in
+      if is-digit x then
+          let d = digit x in
+          if p == from then parts b n (wrapping-add-i64 p 1) from k o written a c d
+            else if eq-u64 v 0 then ParsedErr (LeadingZero (place k))
+            else if too-large v d then ParsedErr (Overflow (place k))
+            else parts b n (wrapping-add-i64 p 1) from k o written a c (wrapping-add-u64 (wrapping-mul-u64 v 10) d)
+        else if p == from then
+          (if k == 0 || not (wild-at b p) then ParsedErr (UnexpectedChar (place k) (char-text b p))
+            else wildcard b n (wrapping-add-i64 p 1) k (if written then o else Wildcard) a c)
+        else if x == 46 && k < 2 then
+          (if k == 0 then parts b n (wrapping-add-i64 p 1) (wrapping-add-i64 p 1) 1 o written v c 0
+            else parts b n (wrapping-add-i64 p 1) (wrapping-add-i64 p 1) 2 o written a v 0)
+        else after-numbers b n p k o a c v
+    else if p == from then ParsedErr (UnexpectedEnd (place k))
+    else after-numbers b n p k o a c v
+
+-- | After the last number, which is number `k`.
+after-numbers: Bytes -> I64 -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Parsed
+after-numbers b n p k o a c v =
+  if k == 0 then closed b n p o v None None Major
+    else if k == 1 then closed b n p o a (Some v) None Minor
+    else pre-at b n p o a c v
+
+-- | After a wildcard in the place of number `k`.
+wildcard: Bytes -> I64 -> I64 -> I64 -> Op -> U64 -> U64 -> Parsed
+wildcard b n p k o a c = if k == 1 then after-wild b n p o a else closed b n p o a (Some c) None Patch
 
 -- | After `I.*`: only another wildcard may follow a dot.
 after-wild: Bytes -> I64 -> I64 -> Op -> U64 -> Parsed
@@ -93,17 +111,6 @@ after-wild b n p o a =
   if byte-at b p /= 46 then closed b n p o a None None Minor
     else if wild-at b (wrapping-add-i64 p 1) then closed b n (wrapping-add-i64 p 2) o a None None Patch
     else ParsedErr UnexpectedAfterWildcard
-
--- | After `I.J`: a patch number, a wildcard, or neither.
-patch-at: Bytes -> I64 -> I64 -> Lead -> U64 -> U64 -> Parsed
-patch-at b n p l a c =
-  if byte-at b p /= 46 then closed b n p l.lop a (Some c) None Minor
-    else
-      let q = wrapping-add-i64 p 1 in
-      if wild-at b q then closed b n (wrapping-add-i64 q 1) (wild-op l) a (Some c) None Patch
-        else case number b n q Patch of
-          NumberErr e -> ParsedErr e
-          Number d r -> pre-at b n r l.lop a c d
 
 -- | After `I.J.K`: a pre-release and a build, the build read and dropped.
 pre-at: Bytes -> I64 -> I64 -> Op -> U64 -> U64 -> U64 -> Parsed
@@ -176,6 +183,81 @@ lone-wildcard b n p e =
       if q == n || byte-at b q == 44 then WildcardNotTheOnlyComparator (char-text b p) else e
     else e
 
+-- Equality and hashing --------------------------------------------------------------------
+
+-- | Whether two requirements hold equal comparators in the same order. `>=1` and `>=1.0` differ, as in
+-- the Rust crate, though they match the same versions.
+same: Req -> Req -> Bool
+same x y = same-all x.comparators y.comparators
+
+same-all: List Comparator -> List Comparator -> Bool
+same-all xs ys = case xs of
+  Nil -> (case ys of
+    Nil -> True
+    Cons _ _ -> False)
+  Cons c more -> case ys of
+    Nil -> False
+    Cons d rest -> same-comparator c d && same-all more rest
+
+same-comparator: Comparator -> Comparator -> Bool
+same-comparator c d =
+  same-op c.op d.op && eq-u64 c.on-major d.on-major && same-number c.on-minor d.on-minor && same-number c.on-patch d.on-patch
+    && ident/same c.on-pre d.on-pre
+
+same-number: Option U64 -> Option U64 -> Bool
+same-number x y = case x of
+  None -> (case y of
+    None -> True
+    Some _ -> False)
+  Some a -> case y of
+    None -> False
+    Some b -> eq-u64 a b
+
+same-op: Op -> Op -> Bool
+same-op x y = op-code x == op-code y
+
+op-code: Op -> I64
+op-code o = case o of
+  Exact -> 0
+  Greater -> 1
+  GreaterEq -> 2
+  Less -> 3
+  LessEq -> 4
+  Tilde -> 5
+  Caret -> 6
+  Wildcard -> 7
+
+-- | Equal requirements have equal digests: they are written the same. So for a comparator and an operator.
+digest: Req -> Nat
+digest r = hash (to-text r)
+
+comparator-digest: Comparator -> Nat
+comparator-digest c = hash (comparator-text c)
+
+op-digest: Op -> Nat
+op-digest o = hash (op-text o)
+
+instance Eq_Req: Eq Req
+  (==) x y = same x y
+  (/=) x y = not (same x y)
+
+instance Eq_Comparator: Eq Comparator
+  (==) x y = same-comparator x y
+  (/=) x y = not (same-comparator x y)
+
+instance Eq_Op: Eq Op
+  (==) x y = same-op x y
+  (/=) x y = not (same-op x y)
+
+instance Hash_Req: Hash Req
+  hash r = digest r
+
+instance Hash_Comparator: Hash Comparator
+  hash c = comparator-digest c
+
+instance Hash_Op: Hash Op
+  hash o = op-digest o
+
 -- Matching ------------------------------------------------------------------------------
 
 -- | Whether `v` satisfies every comparator. A pre-release satisfies a requirement only when some
@@ -198,14 +280,14 @@ any-names cs v = case cs of
 
 names-pre: Comparator -> Version -> Bool
 names-pre c v =
-  is-named c.on-pre && eq-u64 c.on-major v.major && same c.on-minor v.minor && same c.on-patch v.patch
+  is-named c.on-pre && eq-u64 c.on-major v.major && is-number c.on-minor v.minor && is-number c.on-patch v.patch
 
 is-named: Ident -> Bool
 is-named x = if is-none x then False else True
 
 -- | Whether a number was written and is `x`.
-same: Option U64 -> U64 -> Bool
-same o x = case o of
+is-number: Option U64 -> U64 -> Bool
+is-number o x = case o of
   None -> False
   Some y -> eq-u64 x y
 

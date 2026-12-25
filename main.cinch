@@ -6,6 +6,7 @@ import data/list as list
 import data/string (String)
 import data/string as string
 import tests/check (Outcome)
+import tests/more (more-tests)
 import tests/req (req-tests)
 import tests/version (version-tests)
 
@@ -24,4 +25,4 @@ report os passed failed = case os of
       report rest passed (wrapping-add-i64 failed 1)
 
 main: [IO] Int
-main = report (list/append (version-tests ()) (req-tests ())) 0 0
+main = report (list/append (version-tests ()) (list/append (req-tests ()) (more-tests ()))) 0 0

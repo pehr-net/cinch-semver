@@ -2,14 +2,14 @@
 -- of answer each out, in the words conformance/reference uses.
 
 import data/bytes as bytes
-import data/core (Cons, Err, List, Nil, None, Ok, Some)
+import data/core (Cons, Err, List, Nil, None, Ok, Result, Some)
 import data/list (reverse)
 import data/nat as nat
 import data/string (String)
 import data/string as string
 import effect/process (args)
 import portlib/file (slurp)
-import semver/error (error-text)
+import semver/error (Error, error-text)
 import semver/req as req
 import semver/scan (byte-at)
 import semver/version as version
@@ -58,7 +58,32 @@ answer b p e =
         Ok r -> case version/parse-text y of
           Err m -> error-text m
           Ok v -> if req/matches r v then "yes" else "no")
+    else if kind == 69 then
+      (case req/parse-text x of
+        Err m -> error-text m
+        Ok r -> case req/parse-text y of
+          Err m -> error-text m
+          Ok q -> if req/same r q then "yes" else "no")
+    else (case version/parse-text x of
+      Err m -> error-text m
+      Ok v -> on-version kind v y)
+
+-- | The questions about one version that has been read.
+on-version: I64 -> version/Version -> String -> String
+on-version kind v y =
+  if kind == 70 then string/concat "ok " (version/to-text (version/finalize v))
+    else if kind == 80 then changed (version/with-pre y v)
+    else if kind == 66 then changed (version/with-build y v)
+    else if kind == 75 then
+      (case version/parse-text y of
+        Err m -> error-text m
+        Ok w -> if version/is-compatible v w then "yes" else "no")
     else "unknown question"
+
+changed: Result Error version/Version -> String
+changed r = case r of
+  Err m -> error-text m
+  Ok v -> string/concat "ok " (version/to-text v)
 
 #[decreases(n - p)]
 answers: Bytes -> I64 -> I64 -> List String -> List String

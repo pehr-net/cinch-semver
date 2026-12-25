@@ -6,17 +6,21 @@
 -- src/display.rs.
 
 import data/bytes as bytes
+import data/bool (not)
 import data/core (Err, List, Ok, Result)
+import data/hash (Hash, hash)
 import data/machine (eq-u64, gt-u64, lt-u64, wrapping-add-i64, wrapping-add-u64, wrapping-i64-to-u64, wrapping-mul-u64, wrapping-sub-i64)
 import data/string (String)
 import data/string as string
+import relation/eq (Eq)
 import semver/error (Build, Empty, EmptySegment, Error, LeadingZero, Major, Minor, Overflow, Patch, Position, Pre, UnexpectedChar, UnexpectedCharAfter, UnexpectedEnd)
 import semver/ident (Ident, Scan, ScanEnd, ScanErr, compare-build, compare-pre, ident-text, is-none, none, scan, taken)
 import semver/ident as ident
 import semver/scan (byte-at, char-text, is-digit)
 
-export Version (..), Number (..), parse, parse-text, number, version-new, version-of
-export compare-precedence, compare, compare-u64, to-text
+export Version (..), parse, parse-text, version-new, version-of, finalize, with-pre, with-build
+export compare-precedence, compare, compare-u64, same, digest, is-compatible, to-text
+export digit, too-large, place
 
 data Version = { major: U64, minor: U64, patch: U64, pre: Ident, build: Ident }
 
@@ -32,21 +36,26 @@ version-of a b c p m = case ident/parse (string/to-bytes p) Pre True of
     Err e -> Err e
     Ok y -> Ok (Version { major = a, minor = b, patch = c, pre = x, build = y })
 
+-- | `v` without its pre-release and build.
+finalize: Version -> Version
+finalize v = version-new v.major v.minor v.patch
+
+-- | `v` with another pre-release, none for the empty text. A number is replaced by a record update.
+with-pre: String -> Version -> Result Error Version
+with-pre s v = case ident/parse (string/to-bytes s) Pre True of
+  Err e -> Err e
+  Ok x -> Ok (Version { ..v, pre = x })
+
+-- | `v` with another build, none for the empty text.
+with-build: String -> Version -> Result Error Version
+with-build s v = case ident/parse (string/to-bytes s) Build False of
+  Err e -> Err e
+  Ok x -> Ok (Version { ..v, build = x })
+
 -- Numbers -----------------------------------------------------------------------
 
--- | A number and the position after it, or why there is none.
-data Number
-  | Number U64 I64
-  | NumberErr Error
-
--- | The number at `p`: digits, none of them a zero in front of others, at most 2^64 - 1.
-number: Bytes -> I64 -> I64 -> Position -> Number
-number b n p pos =
-  let c = byte-at b p in
-  if is-digit c then digits b n (wrapping-add-i64 p 1) (digit c) pos
-    else if c < 0 then NumberErr (UnexpectedEnd pos)
-    else NumberErr (UnexpectedChar pos (char-text b p))
-
+-- | The value of the character `c` of a digit.
+#[inline(always)]
 digit: I64 -> U64
 digit c = wrapping-i64-to-u64 (wrapping-sub-i64 c 48)
 
@@ -54,20 +63,6 @@ digit c = wrapping-i64-to-u64 (wrapping-sub-i64 c 48)
 #[inline(always)]
 too-large: U64 -> U64 -> Bool
 too-large v d = gt-u64 v 1844674407370955161 || (eq-u64 v 1844674407370955161 && gt-u64 d 5)
-
--- | The digits from `p`, after some that make `v`.
-#[decreases(n - p)]
-digits: Bytes -> I64 -> I64 -> U64 -> Position -> Number
-digits b n p v pos =
-  if p < n then
-      let c = byte-at b p in
-      if is-digit c then
-          let d = digit c in
-          if eq-u64 v 0 then NumberErr (LeadingZero pos)
-            else if too-large v d then NumberErr (Overflow pos)
-            else digits b n (wrapping-add-i64 p 1) (wrapping-add-u64 (wrapping-mul-u64 v 10) d) pos
-        else Number v p
-    else Number v p
 
 -- Parsing -----------------------------------------------------------------------
 
@@ -79,7 +74,7 @@ parse b =
 
 -- | The three numbers and what follows them, in one loop, so that nothing is made for a number but the
 -- version it ends in. `p` is in number `k` (0, 1, 2), which began at `from` and is `v` so far; `a` and `c`
--- are the numbers before it. The rules for a number are those of `digits`.
+-- are the numbers before it. A number is digits, none of them a zero in front of others, at most 2^64 - 1.
 #[decreases(n - p)]
 three: Bytes -> I64 -> I64 -> I64 -> I64 -> U64 -> U64 -> U64 -> Result Error Version
 three b n p from k a c v =
@@ -150,6 +145,29 @@ compare: Version -> Version -> I64
 compare x y =
   let o = compare-precedence x y in
   if o /= 0 then o else compare-build x.build y.build
+
+same: Version -> Version -> Bool
+same x y = compare x y == 0
+
+-- | Equal versions have equal digests: they are written the same.
+digest: Version -> Nat
+digest v = hash (to-text v)
+
+instance Eq_Version: Eq Version
+  (==) x y = same x y
+  (/=) x y = not (same x y)
+
+instance Hash_Version: Hash Version
+  hash v = digest v
+
+-- | python-semver's `is_compatible`: whether what was written for `x` may use `y`. The major numbers are
+-- equal and `y`'s minor is not lower; below 1.0.0 the minor and patch are equal too. Pre-releases have
+-- the same precedence.
+is-compatible: Version -> Version -> Bool
+is-compatible x y =
+  eq-u64 x.major y.major && not (gt-u64 x.minor y.minor)
+    && (gt-u64 x.major 0 || (eq-u64 x.minor y.minor && eq-u64 x.patch y.patch))
+    && compare-pre x.pre y.pre == 0
 
 -- Writing ---------------------------------------------------------------------------
 

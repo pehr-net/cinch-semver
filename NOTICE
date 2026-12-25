@@ -11,6 +11,8 @@ Semantic Versioning 2.0.0 (semver/semver), the specification this library reads 
 written by Tom Preston-Werner and is licensed under CC BY 3.0
 (https://creativecommons.org/licenses/by/3.0/). It is not copied here.
 
+semver/version.cinch's is-compatible follows the rule python-semver documents for its function of that name.
+
 Fetched to judge this library, and never copied into it: python-semver/python-semver 3.2.2
 (BSD-3-Clause, Copyright (c) 2013, Konstantine Rybnikov) and npm/node-semver 7.8.6's test
 fixtures (ISC, Copyright (c) Isaac Z. Schlueter and Contributors).

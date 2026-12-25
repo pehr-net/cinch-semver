@@ -5,6 +5,10 @@ letter and one or two texts between tabs, the same for the same seed.
     R text         is it a requirement, and how is it written back
     C a <tab> b    the order of two versions, by precedence and in full
     M req <tab> v  does the version satisfy the requirement
+    E a <tab> b    are two requirements equal
+    F v            the version without its pre-release and build
+    P v <tab> pre  the version with another pre-release; B the same for its build
+    K a <tab> b    may what was written for one version use the other, by python-semver's rule
 
 Most texts are valid or one small edit from it, since random bytes stop at the first character.
 """
@@ -89,3 +93,30 @@ def questions(seed, count):
         base = '.'.join((named[0].split('.') + ['0', '0'])[:3]) if named else version(r)
         yield 'M', q, near(r, base)
         yield 'M', q, base + (q[named.end():].split(',')[0].strip() if named and q[named.end():][:1] == '-' else '')
+
+
+def respelled(r, q):
+    """The requirement `q` written another way: mostly equal, by the crate's rule."""
+    parts = [p.strip() for p in q.split(',')]
+    if r.random() < 0.15:
+        r.shuffle(parts)
+    if r.random() < 0.3:
+        parts = [p if p[:1] in '=<>~^*xX' else '^' + p for p in parts]
+    if r.random() < 0.3:
+        parts = [re.sub(r'(?<=\.)[*xX](?=\.|$)', r.choice('*xX'), p) for p in parts]
+    return r.choice([',', ', ', ' , ']).join(re.sub(r'^([=<>~^]+) *', lambda m: m[1] + ' ' * r.randint(0, 2), p) for p in parts)
+
+
+def more(seed, count):
+    """The questions about equality and about changing a version."""
+    r = random.Random(seed)
+    for _ in range(count):
+        q = requirement(r)
+        yield 'E', q, respelled(r, q)
+        yield 'E', q, edited(r, respelled(r, q))
+        v = version(r)
+        yield 'F', v
+        yield 'P', v, idents(r) if r.random() < 0.9 else r.choice(['', edited(r, idents(r))])
+        yield 'B', v, idents(r) if r.random() < 0.9 else r.choice(['', edited(r, idents(r))])
+        yield 'K', v, near(r, v)
+        yield 'K', v, v.split('+')[0] if r.random() < 0.5 else re.sub(r'\.\d+(?=[-+]|$)', '.9', v, count=1)

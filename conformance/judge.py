@@ -25,7 +25,7 @@ import corpus  # noqa: E402
 
 SUITE = ('generated versions and requirements, and the examples of the specification and npm, held against the Rust '
          'crate semver 1.0.28; requirements are judged only by that crate, which this port follows')
-SEED, COUNT = 20261225, 20000
+SEED, COUNT, MORE = 20261225, 20000, 4000
 TOP = 2**64 - 1
 
 
@@ -60,7 +60,7 @@ def fixed(sources):
 
 
 def write(sources, out):
-    asked = [q for q, _ in fixed(sources)] + list(corpus.questions(SEED, COUNT))
+    asked = [q for q, _ in fixed(sources)] + list(corpus.questions(SEED, COUNT)) + list(corpus.more(SEED, MORE))
     # str.splitlines and Rust's lines() cut in different places; only \n ends a question.
     out.write_bytes('\n'.join('\t'.join(q) for q in asked).encode() + b'\n')
     print(f'{len(asked)} questions')
@@ -89,7 +89,9 @@ def judge(sources, asked, ours, crate, result):
 
     for i, (q, a, c) in enumerate(zip(*lines)):
         kind, *texts = q.split('\t')
-        hold('Rust crate, ' + {'V': 'versions', 'C': 'order', 'R': 'requirements', 'M': 'matching'}[kind], a == c, q, a, c)
+        if kind != 'K':
+            hold('Rust crate, ' + {'V': 'versions', 'C': 'order', 'R': 'requirements', 'M': 'matching', 'E': 'equal requirements',
+                                   'F': 'a version changed', 'P': 'a version changed', 'B': 'a version changed'}[kind], a == c, q, a, c)
         if i < len(known):
             want = known[i][1]
             hold('specification and npm examples', a[0] == want if want else a.startswith('ok '), q, a)
@@ -107,6 +109,15 @@ def judge(sources, asked, ours, crate, result):
         if kind == 'C' and a[0] in '<=>':
             x, y = (Version.parse(t) for t in texts)
             hold('python-semver, precedence', a[0] == {-1: '<', 0: '=', 1: '>'}[x.compare(y)], q, a)
+        if kind in 'FPBK' and (a.startswith('ok ') or a in ('yes', 'no')):
+            v = Version.parse(texts[0])
+            if kind == 'K':
+                hold('python-semver, is_compatible', a == ('yes' if v.is_compatible(Version.parse(texts[1])) else 'no'), q, a)
+            elif kind == 'F':
+                hold('python-semver, finalize_version', a == f'ok {v.finalize_version()}', q, a)
+            else:
+                part = {'P': 'prerelease', 'B': 'build'}[kind]
+                hold('python-semver, replace', a == f'ok {v.replace(**{part: texts[1] or None})}', q, a)
     kinds = Counter('accepted' if a.startswith('ok ') or a in ('yes', 'no') or a[0] in '<=>' else a.split("'")[0] for a in lines[1])
     for who, n in sorted(seen.items()):
         print(f'{who}: {n - wrong[who]} of {n} agree')
